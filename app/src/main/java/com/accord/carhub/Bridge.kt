@@ -2,6 +2,10 @@ package com.accord.carhub
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
@@ -181,6 +185,20 @@ class Bridge(private val act: MainActivity) {
             for (p in list) arr.put(JSONObject().put("n", p.first).put("p", p.second))
         } catch (_: Exception) { }
         return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun appIcon(pkg: String): String {
+        return try {
+            val d = ctx.packageManager.getApplicationIcon(pkg)
+            val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            d.setBounds(0, 0, 96, 96)
+            d.draw(c)
+            val o = ByteArrayOutputStream()
+            b.compress(Bitmap.CompressFormat.PNG, 100, o)
+            Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Exception) { "" }
     }
 
     @JavascriptInterface

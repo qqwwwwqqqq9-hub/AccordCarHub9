@@ -16,6 +16,8 @@ import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.net.Uri
+import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
@@ -27,6 +29,7 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     lateinit var web: WebView
+    private var fileCb: ValueCallback<Array<Uri>>? = null
     private val handler = Handler(Looper.getMainLooper())
     private val btTick = object : Runnable {
         override fun run() {
@@ -71,6 +74,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 31) {
+            val r = WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            fileCb?.onReceiveValue(r)
+            fileCb = null
+            return
+        }
         if (requestCode == 21 && resultCode == RESULT_OK) {
             val t = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             if (t != null) js("window.onNative&&onNative('speech'," + JSONObject.quote(t) + ")")
@@ -122,6 +131,27 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
                 callback.invoke(origin, true, false)
+            }
+
+            override fun onShowFileChooser(
+                view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams
+            ): Boolean {
+                fileCb?.onReceiveValue(null)
+                fileCb = cb
+                val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
+                return try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(Intent.createChooser(i, "اختر صورة"), 31)
+                    true
+                } catch (e: Exception) {
+                    fileCb = null
+                    cb.onReceiveValue(null)
+                    false
+                }
             }
         }
         web.addJavascriptInterface(Bridge(this), "Android")
