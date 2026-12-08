@@ -1,0 +1,281 @@
+package com.accord.carhub
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.provider.Settings
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** الجسر بين واجهة الويب والميزات الحقيقية في أندرويد (يُستدعى من JS باسم Android) */
+class Bridge(private val act: MainActivity) {
+    private val ctx = act.applicationContext
+    private val prefs = Prefs(ctx)
+
+    private fun granted(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    @JavascriptInterface
+    fun state(): String {
+        val o = JSONObject()
+        val d = Store.obd
+        o.put("btName", Store.btConnectedName ?: JSONObject.NULL)
+        o.put("btAddr", Store.btConnectedAddr ?: JSONObject.NULL)
+        o.put("btBusy", Store.btBusy)
+        o.put("obdAddr", prefs.obdAddr)
+        o.put("obdName", prefs.obdName)
+        o.put("obdStatus", Store.obdStatus)
+        o.put(
+            "obd", JSONObject()
+                .put("live", d.live).put("speed", d.speed).put("rpm", d.rpm)
+                .put("coolant", d.coolant).put("volts", d.volts).put("fuel", d.fuel)
+                .put("load", d.load).put("throttle", d.throttle).put("maf", d.maf)
+        )
+        val f = Store.faultCodes
+        if (f != null) o.put("faults", JSONArray(f)) else o.put("faults", JSONObject.NULL)
+        o.put("media", Media.info(ctx))
+        o.put("notifAccess", Media.access(ctx))
+        o.put("overlayOk", Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx))
+        return o.toString()
+    }
+
+    @JavascriptInterface fun art(): String = Media.art(ctx)
+    @JavascriptInterface fun hasKey(): Boolean = prefs.apiKey.isNotBlank()
+
+    // ───────── البلوتوث و OBD ─────────
+    @JavascriptInterface
+    fun btDevices(): String {
+        val arr = JSONArray()
+        for (d in Bt.bonded(ctx)) {
+            arr.put(
+                JSONObject().put("n", Bt.nameOf(d)).put("a", d.address)
+                    .put("c", d.address == Store.btConnectedAddr)
+            )
+        }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun btConnect(addr: String) {
+        val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
+        prefs.deviceAddr = dev.address
+        prefs.deviceName = Bt.nameOf(dev)
+        Store.manualDisconnect = false
+        Store.btBusy = true
+        Bt.connect(ctx, dev)
+        AutoConnect.run(ctx)
+    }
+
+    @JavascriptInterface fun btDisconnect() { Bt.disconnect(ctx) }
+
+    @JavascriptInterface
+    fun setObd(addr: String) {
+        val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
+        prefs.obdAddr = dev.address
+        prefs.obdName = Bt.nameOf(dev)
+        Thread { Obd.restart(ctx) }.start()
+    }
+
+    @JavascriptInterface fun obdScan() { Obd.wantScan = true }
+    @JavascriptInterface fun obdClear() { Obd.wantClear = true }
+
+    // ───────── الصوت والوسائط ─────────
+    @JavascriptInterface fun speak(text: String) { Speaker.say(ctx, text) }
+    @JavascriptInterface fun mediaCmd(c: String) { Media.cmd(ctx, c) }
+
+    @JavascriptInterface
+    fun setVolume(pct: Int) {
+        val am = ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct.coerceIn(0, 100) / 100), 0)
+    }
+
+    @JavascriptInterface
+    fun setBrightness(f: Double) {
+        act.runOnUiThread {
+            val lp = act.window.attributes
+            lp.screenBrightness = if (f < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else f.toFloat().coerceIn(0.05f, 1f)
+            act.window.attributes = lp
+        }
+    }
+
+    // ───────── الاتصال ─────────
+    @JavascriptInterface
+    fun call(num: String) {
+        act.runOnUiThread {
+            val uri = Uri.parse("tel:" + Uri.encode(num))
+            val i = if (granted(Manifest.permission.CALL_PHONE)) Intent(Intent.ACTION_CALL, uri) else Intent(Intent.ACTION_DIAL, uri)
+            try { act.startActivity(i) } catch (e: Exception) {
+                try { act.startActivity(Intent(Intent.ACTION_DIAL, uri)) } catch (_: Exception) { }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun contacts(): String {
+        val arr = JSONArray()
+        if (!granted(Manifest.permission.READ_CONTACTS)) return arr.toString()
+        try {
+            ctx.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < 300) {
+                    arr.put(JSONObject().put("n", c.getString(0) ?: "").put("num", c.getString(1) ?: ""))
+                    n++
+                }
+            }
+        } catch (_: Exception) { }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun calls(): String {
+        val arr = JSONArray()
+        if (!granted(Manifest.permission.READ_CALL_LOG)) return arr.toString()
+        try {
+            ctx.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME, CallLog.Calls.TYPE, CallLog.Calls.DATE),
+                null, null, CallLog.Calls.DATE + " DESC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < 30) {
+                    val ty = when (c.getInt(2)) {
+                        CallLog.Calls.INCOMING_TYPE -> 1
+                        CallLog.Calls.OUTGOING_TYPE -> 2
+                        else -> 3
+                    }
+                    arr.put(
+                        JSONObject().put("num", c.getString(0) ?: "").put("n", c.getString(1) ?: "")
+                            .put("ty", ty).put("t", c.getLong(3))
+                    )
+                    n++
+                }
+            }
+        } catch (_: Exception) { }
+        return arr.toString()
+    }
+
+    // ───────── التطبيقات والنظام ─────────
+    @JavascriptInterface
+    fun apps(): String {
+        val arr = JSONArray()
+        try {
+            val pm = ctx.packageManager
+            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val list = pm.queryIntentActivities(i, 0)
+                .filter { it.activityInfo.packageName != ctx.packageName }
+                .map { Pair(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+                .sortedBy { it.first }
+            for (p in list) arr.put(JSONObject().put("n", p.first).put("p", p.second))
+        } catch (_: Exception) { }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun launchApp(pkg: String) {
+        act.runOnUiThread {
+            val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
+            if (i != null) act.startActivity(i) else Speaker.say(ctx, "التطبيق غير مثبت")
+        }
+    }
+
+    @JavascriptInterface
+    fun sys(what: String) {
+        val i = when (what) {
+            "bt" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            "wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            "sound" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            "display" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            "location" -> Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName))
+            "notif" -> Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))
+        }
+        act.runOnUiThread { try { act.startActivity(i) } catch (_: Exception) { } }
+    }
+
+    // ───────── الإعدادات والموقع ─────────
+    @JavascriptInterface
+    fun setPref(k: String, v: String) {
+        when (k) {
+            "name" -> prefs.userName = v
+            "autoOpen" -> prefs.autoOpen = v == "1"
+            "autoConn" -> prefs.autoConnect = v == "1"
+            "voice" -> prefs.welcomeVoice = v == "1"
+            "prayerAlert" -> prefs.prayerAlert = v == "1"
+            "speedAlert" -> prefs.speedAlert = v == "1"
+            "limit" -> prefs.speedLimit = v.toIntOrNull() ?: 120
+            "lat" -> v.toFloatOrNull()?.let { prefs.lat = it }
+            "lon" -> v.toFloatOrNull()?.let { prefs.lon = it }
+            "apiKey" -> prefs.apiKey = v
+        }
+    }
+
+    @JavascriptInterface
+    fun parking(): String {
+        if (prefs.parkTime == 0L) return "null"
+        return JSONObject().put("lat", prefs.parkLat.toDouble()).put("lon", prefs.parkLon.toDouble()).put("time", prefs.parkTime).toString()
+    }
+
+    @JavascriptInterface
+    fun saveParking(lat: Double, lon: Double) {
+        prefs.parkLat = lat.toFloat()
+        prefs.parkLon = lon.toFloat()
+        prefs.parkTime = System.currentTimeMillis()
+    }
+
+    @JavascriptInterface fun requestPerms() { act.runOnUiThread { act.requestPerms() } }
+    @JavascriptInterface fun listen() { act.runOnUiThread { act.startSpeech() } }
+
+    // ───────── المساعد الذكي ─────────
+    @JavascriptInterface
+    fun ai(question: String) {
+        Thread {
+            val key = prefs.apiKey.trim()
+            val reply = if (key.isEmpty()) {
+                "أضف مفتاح API للمساعد من الإعدادات أولاً."
+            } else {
+                try {
+                    val body = JSONObject()
+                        .put("model", "claude-haiku-5-5")
+                        .put("max_tokens", 500)
+                        .put(
+                            "system",
+                            "أنت مساعد سيارة لهوندا أكورد موديل 2011. جاوب بالعربية بلهجة بسيطة وقصيرة (٣ إلى ٥ جمل). " +
+                                "اشرح أكواد الأعطال OBD2 واقترح الحلول من الأسهل للأصعب، ونبّه إذا كان العطل خطير."
+                        )
+                        .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", question)))
+                    val c = URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.connectTimeout = 15000
+                    c.readTimeout = 30000
+                    c.setRequestProperty("content-type", "application/json")
+                    c.setRequestProperty("x-api-key", key)
+                    c.setRequestProperty("anthropic-version", "2023-06-01")
+                    c.doOutput = true
+                    c.outputStream.use { it.write(body.toString().toByteArray()) }
+                    val code = c.responseCode
+                    val stream = if (code in 200..299) c.inputStream else c.errorStream
+                    val txt = stream.bufferedReader().use { it.readText() }
+                    if (code !in 200..299) "تعذر الحصول على رد ($code). تأكد من المفتاح والإنترنت."
+                    else JSONObject(txt).getJSONArray("content").getJSONObject(0).getString("text")
+                } catch (e: Exception) {
+                    "تعذر الاتصال بالإنترنت."
+                }
+            }
+            act.js("window.onNative&&onNative('ai'," + JSONObject.quote(reply) + ")")
+        }.start()
+    }
+}
