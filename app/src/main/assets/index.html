@@ -1122,3 +1122,145 @@ setTimeout(dismiss,5200);
 syncPrefs();if(REAL){say(welcomeSpeech());startGps()}
 fit();render();miniRestart();
 </script>
+
+
+<!-- SOCOTRA_UI_BOOST_V3 -->
+<style>
+  #dock, .dock, nav.dock, .bottom-nav {
+    min-height: 86px !important;
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+  #dock button, #dock a, .dock button, .dock a, .nav-btn, .dock-btn {
+    min-height: 70px !important;
+    padding: 8px 10px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    border-radius: 16px !important;
+  }
+  #dock svg, #dock i, #dock img, .dock svg, .dock i, .dock img {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 28px !important;
+  }
+  #socotra-settings-panel {
+    margin: 14px 0 !important;
+    padding: 14px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255,255,255,0.16) !important;
+    background: rgba(15, 23, 42, 0.9) !important;
+  }
+  .socotra-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    margin-top: 10px !important;
+  }
+  .socotra-btn {
+    min-height: 48px !important;
+    padding: 10px 14px !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(255,255,255,0.2) !important;
+    background: rgba(30, 41, 59, 0.95) !important;
+    color: #fff !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+  }
+  .socotra-btn.active {
+    background: #2563eb !important;
+    border-color: #60a5fa !important;
+  }
+</style>
+<script>
+(function(){
+  window.S = window.S || {};
+  if (typeof window.S.btIsolate === 'undefined') window.S.btIsolate = false;
+  if (!window.S.speedSrc) window.S.speedSrc = 'auto';
+
+  window.getBestSpeed = function(){
+    const obd = Number((window.S && window.S.sv && window.S.sv.speed) || 0);
+    const gps = Number((window.S && (window.S.gpsSpeed || window.S.speedGps)) || 0);
+    if (window.S.speedSrc === 'obd') return obd;
+    if (window.S.speedSrc === 'gps') return gps;
+    return obd > 0 ? obd : gps;
+  };
+
+  function syncUI(){
+    const isoBtn = document.getElementById('btn-bt-isolate');
+    if (isoBtn){
+      isoBtn.textContent = 'عزل بلوتوث الجوال عن OBD: ' + (window.S.btIsolate ? 'مفعّل' : 'إيقاف');
+      isoBtn.classList.toggle('active', !!window.S.btIsolate);
+    }
+    ['obd','gps','auto'].forEach(mode=>{
+      const el = document.getElementById('src-' + mode);
+      if (el) el.classList.toggle('active', window.S.speedSrc === mode);
+    });
+    const gpsBtn = document.getElementById('btn-gps-src');
+    if (gpsBtn) gpsBtn.classList.toggle('active', window.S.speedSrc === 'gps');
+  }
+
+  function injectPanel(){
+    if (document.getElementById('socotra-settings-panel')) { syncUI(); return; }
+    const targets = [...document.querySelectorAll('div,section')].filter(el =>
+      /اتصال بلوتوث تلقائي|ترحيب صوتي|تنبيه تجاوز السرعة/.test(el.textContent || '') &&
+      (el.textContent || '').length < 3000
+    );
+    const host = targets.sort((a,b)=>(a.textContent||'').length-(b.textContent||'').length)[0] || document.body;
+    const panel = document.createElement('div');
+    panel.id = 'socotra-settings-panel';
+    panel.innerHTML = `
+      <div style="font-size:16px;font-weight:800;color:#fff;">البلوتوث والقطعة و GPS</div>
+      <div class="socotra-row">
+        <button type="button" id="btn-bt-isolate" class="socotra-btn">عزل بلوتوث الجوال عن OBD: إيقاف</button>
+        <button type="button" id="btn-phone-bt" class="socotra-btn">بلوتوث الجوال</button>
+        <button type="button" id="btn-obd-bt" class="socotra-btn">بلوتوث القطعة</button>
+        <button type="button" id="btn-obd-unit" class="socotra-btn">القطعة (OBD)</button>
+        <button type="button" id="btn-gps-src" class="socotra-btn">GPS</button>
+      </div>
+      <div class="socotra-row" style="margin-top:12px;">
+        <span style="font-size:14px;font-weight:700;color:#cbd5e1;">مصدر عداد السرعة:</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="src-obd" class="socotra-btn">القطعة</button>
+          <button type="button" id="src-gps" class="socotra-btn">GPS</button>
+          <button type="button" id="src-auto" class="socotra-btn">كليهما (الأفضل)</button>
+        </div>
+      </div>
+    `;
+    host.appendChild(panel);
+
+    document.getElementById('btn-bt-isolate')?.addEventListener('click', ()=>{
+      window.S.btIsolate = !window.S.btIsolate;
+      syncUI();
+    });
+    document.getElementById('btn-phone-bt')?.addEventListener('click', ()=>{
+      if (typeof window.openPhoneBt === 'function') window.openPhoneBt();
+      else if (typeof window.toggleBt === 'function') window.toggleBt();
+    });
+    document.getElementById('btn-obd-bt')?.addEventListener('click', ()=>{
+      if (typeof window.openObdBt === 'function') window.openObdBt();
+      else if (typeof window.connectObd === 'function') window.connectObd();
+    });
+    document.getElementById('btn-obd-unit')?.addEventListener('click', ()=>{
+      if (typeof window.connectObd === 'function') window.connectObd();
+      else if (typeof window.openObd === 'function') window.openObd();
+    });
+    document.getElementById('btn-gps-src')?.addEventListener('click', ()=>{
+      window.S.speedSrc = 'gps';
+      syncUI();
+    });
+    ['obd','gps','auto'].forEach(mode=>{
+      document.getElementById('src-' + mode)?.addEventListener('click', ()=>{
+        window.S.speedSrc = mode;
+        syncUI();
+      });
+    });
+    syncUI();
+  }
+
+  document.addEventListener('DOMContentLoaded', injectPanel);
+  setInterval(injectPanel, 1200);
+})();
+</script>
