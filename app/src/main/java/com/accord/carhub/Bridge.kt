@@ -39,6 +39,9 @@ class Bridge(private val act: MainActivity) {
         o.put("phoneAddr", prefs.deviceAddr)
         o.put("phoneName", prefs.deviceName)
         o.put("obdName", prefs.obdName)
+        o.put("screenAddr", prefs.screenAddr)
+        o.put("screenName", prefs.screenName)
+        o.put("obdOn", prefs.obdOn)
         o.put("obdStatus", Store.obdStatus)
         o.put(
             "obd", JSONObject()
@@ -307,5 +310,25 @@ class Bridge(private val act: MainActivity) {
             }
             act.js("window.onNative&&onNative('ai'," + JSONObject.quote(reply) + ")")
         }.start()
+    }
+
+    @JavascriptInterface
+    fun screenConnect(addr: String) {
+        if (addr.isBlank() || addr == prefs.obdAddr) return
+        val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
+        prefs.screenAddr = dev.address
+        prefs.screenName = Bt.nameOf(dev)
+        Bt.connectAudio(ctx, dev)
+    }
+
+    @JavascriptInterface
+    fun screenDisconnect() {
+        Bt.disconnectAudio(ctx, prefs.screenAddr)
+    }
+
+    @JavascriptInterface
+    fun obdToggle(on: String) {
+        prefs.obdOn = on == "1"
+        if (prefs.obdOn) Obd.restart(ctx) else Obd.stop()
     }
 }

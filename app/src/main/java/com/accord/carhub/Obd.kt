@@ -11,6 +11,8 @@ object Obd {
     private val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
     @Volatile private var running = false
+    @Volatile private var currentSocket: BluetoothSocket? = null
+    @Volatile private var currentSocket: BluetoothSocket? = null
     @Volatile private var gen = 0
     @Volatile private var curSock: BluetoothSocket? = null
     @Volatile var wantScan = false
@@ -86,6 +88,8 @@ object Obd {
                 try { ad.cancelDiscovery() } catch (_: Exception) { }
                 var s = dev.createRfcommSocketToServiceRecord(SPP)
                 sock = s
+                currentSocket = sock
+                currentSocket = sock
                 curSock = s
                 try {
                     s.connect()
@@ -94,6 +98,8 @@ object Obd {
                     if (!alive()) throw e
                     s = dev.createInsecureRfcommSocketToServiceRecord(SPP)
                     sock = s
+                currentSocket = sock
+                currentSocket = sock
                     curSock = s
                     s.connect()
                 }

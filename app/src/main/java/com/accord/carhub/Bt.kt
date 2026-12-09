@@ -151,4 +151,29 @@ object AutoConnect {
             }
         })
     }
+
+    @SuppressLint("MissingPermission")
+    fun connectAudio(ctx: Context, dev: BluetoothDevice) {
+        if (!hasPerm(ctx) || dev.address == Prefs(ctx).obdAddr) return
+        val ad = adapter(ctx) ?: return
+        if (!ad.isEnabled) return
+        withProxy(ctx, BluetoothProfile.A2DP) { proxy ->
+            try {
+                if (proxy.connectedDevices.none { it.address == dev.address })
+                    proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, dev)
+            } catch (_: Exception) { }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun disconnectAudio(ctx: Context, address: String) {
+        if (address.isBlank() || !hasPerm(ctx)) return
+        withProxy(ctx, BluetoothProfile.A2DP) { proxy ->
+            proxy.connectedDevices.filter { it.address == address }.forEach { d ->
+                try {
+                    proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java).invoke(proxy, d)
+                } catch (_: Exception) { }
+            }
+        }
+    }
 }
