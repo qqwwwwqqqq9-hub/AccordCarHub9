@@ -550,7 +550,7 @@ function simStart(){S.sim=true;clearInterval(simT);let t=0;
   if(S.nav.active&&S.nav.sim){S.nav.prog=Math.min(1,S.nav.prog+.004);S.nav.eta=14*(1-S.nav.prog);S.nav.rem=9000*(1-S.nav.prog);S.nav.dnext=Math.round(S.nav.rem%600);if(S.nav.prog>=1){S.nav={active:false};toast('وصلت وجهتك ✓');simStop()}}
   tick(.4);refreshBinds()},400);
 }
-function simStop(){S.sim=false;clearInterval(simT);(typeof getBestSpeed==='function'&&!S.sim?getBestSpeed():S.sv.speed)=0;S.sv.rpm=800;render()}
+function simStop(){S.sim=false;clearInterval(simT);S.sv.speed=0;S.sv.rpm=800;render()}
 
 /* ================= الرحلة والتسارع والتنبيهات ================= */
 function tick(dt){
