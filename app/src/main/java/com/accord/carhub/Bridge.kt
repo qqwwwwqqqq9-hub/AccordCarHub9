@@ -325,10 +325,4 @@ class Bridge(private val act: MainActivity) {
     fun screenDisconnect() {
         Bt.disconnectAudio(ctx, prefs.screenAddr)
     }
-
-    @JavascriptInterface
-    fun obdToggle(on: String) {
-        prefs.obdOn = on == "1"
-        if (prefs.obdOn) Obd.restart(ctx) else Obd.stop()
-    }
 }
