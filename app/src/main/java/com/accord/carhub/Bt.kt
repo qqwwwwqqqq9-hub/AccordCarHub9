@@ -151,13 +151,7 @@ object AutoConnect {
                 }
             }
         })
-    }
-    } catch (_: Exception) {
-                } finally {
-                    try { ad.closeProfileProxy(BluetoothProfile.A2DP, proxy) } catch (_: Exception) { }
-                }
-            }
-            override fun onServiceDisconnected(profile: Int) {
+    
     @SuppressLint("MissingPermission")
     fun connectAudio(ctx: Context, dev: BluetoothDevice) {
         if (dev.address.isBlank() || dev.address == Prefs(ctx).obdAddr) return
@@ -203,4 +197,3 @@ object AutoConnect {
         }, BluetoothProfile.A2DP)
     }
 }
-        
