@@ -35,6 +35,9 @@ class Bridge(private val act: MainActivity) {
         o.put("btAddr", Store.btConnectedAddr ?: JSONObject.NULL)
         o.put("btBusy", Store.btBusy)
         o.put("obdAddr", prefs.obdAddr)
+        o.put("obdOn", prefs.obdOn)
+        o.put("phoneAddr", prefs.deviceAddr)
+        o.put("phoneName", prefs.deviceName)
         o.put("obdName", prefs.obdName)
         o.put("obdStatus", Store.obdStatus)
         o.put(
@@ -69,6 +72,7 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun btConnect(addr: String) {
+        if (addr == prefs.obdAddr) return
         val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
         prefs.deviceAddr = dev.address
         prefs.deviceName = Bt.nameOf(dev)
@@ -82,10 +86,18 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun setObd(addr: String) {
+        if (addr == prefs.deviceAddr) return
         val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
         prefs.obdAddr = dev.address
         prefs.obdName = Bt.nameOf(dev)
+        prefs.obdOn = true
         Thread { Obd.restart(ctx) }.start()
+    }
+
+    @JavascriptInterface
+    fun obdToggle(on: String) {
+        prefs.obdOn = on == "1"
+        Thread { if (prefs.obdOn) Obd.restart(ctx) else Obd.stop() }.start()
     }
 
     @JavascriptInterface fun obdScan() { Obd.wantScan = true }

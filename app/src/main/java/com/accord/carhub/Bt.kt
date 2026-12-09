@@ -45,45 +45,58 @@ object Bt {
         } catch (_: Exception) { }
     }
 
-    /** يحدّث اسم الجهاز المتصل حالياً (صوت الوسائط) */
+    private fun publish(d: BluetoothDevice?) {
+        Store.btConnectedName = d?.let { nameOf(it) }
+        Store.btConnectedAddr = d?.address
+    }
+
     @SuppressLint("MissingPermission")
     fun refresh(ctx: Context, done: () -> Unit = {}) {
         val ad = adapter(ctx)
         if (ad == null || !hasPerm(ctx) || !ad.isEnabled) {
-            Store.btConnectedName = null
-            Store.btConnectedAddr = null
+            publish(null)
             done()
             return
         }
+        val obd = Prefs(ctx).obdAddr
         withProxy(ctx, BluetoothProfile.A2DP) { proxy ->
-            val d = proxy.connectedDevices.firstOrNull()
-            Store.btConnectedName = d?.let { nameOf(it) }
-            Store.btConnectedAddr = d?.address
-            done()
+            val d = proxy.connectedDevices.firstOrNull { it.address != obd }
+            if (d != null) {
+                publish(d)
+                done()
+            } else {
+                withProxy(ctx, BluetoothProfile.HEADSET) { hp ->
+                    publish(hp.connectedDevices.firstOrNull { it.address != obd })
+                    done()
+                }
+            }
         }
     }
 
-    /** اتصال بالجهاز عبر الصوت (A2DP) والمكالمات (HFP) */
     @SuppressLint("MissingPermission")
     fun connect(ctx: Context, dev: BluetoothDevice) {
         val ad = adapter(ctx) ?: return
+        if (dev.address == Prefs(ctx).obdAddr) return
         if (!ad.isEnabled) { try { @Suppress("DEPRECATION") ad.enable() } catch (_: Exception) { } }
         for (p in PROFILES) {
             withProxy(ctx, p) { proxy ->
                 try {
-                    proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, dev)
+                    if (proxy.connectedDevices.none { it.address == dev.address }) {
+                        proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, dev)
+                    }
                 } catch (_: Exception) { }
             }
         }
     }
 
-    /** قطع الاتصال */
     @SuppressLint("MissingPermission")
     fun disconnect(ctx: Context) {
         Store.manualDisconnect = true
+        val obd = Prefs(ctx).obdAddr
         for (p in PROFILES) {
             withProxy(ctx, p) { proxy ->
                 for (d in proxy.connectedDevices) {
+                    if (d.address == obd) continue
                     try {
                         proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java).invoke(proxy, d)
                     } catch (_: Exception) { }
@@ -97,26 +110,42 @@ object Bt {
 object AutoConnect {
     private val handler = Handler(Looper.getMainLooper())
     private var tries = 0
+    @Volatile private var active = false
+    @Volatile private var startedAt = 0L
+    @Volatile private var lastEnd = 0L
 
-    /** يحاول يتصل بالجوال المحفوظ عدة مرات (لين يتصل) */
+    private fun finish() {
+        Store.btBusy = false
+        active = false
+        lastEnd = System.currentTimeMillis()
+    }
+
     fun run(ctx: Context) {
         val p = Prefs(ctx)
         if (!p.autoConnect || p.deviceAddr.isEmpty() || !Bt.hasPerm(ctx)) return
+        val now = System.currentTimeMillis()
+        if (active && now - startedAt > 120000) active = false
+        if (active || now - lastEnd < 15000) return
         Store.manualDisconnect = false
         tries = 0
+        active = true
+        startedAt = now
         handler.removeCallbacksAndMessages(null)
         handler.post(object : Runnable {
             override fun run() {
                 val dev = Bt.bonded(ctx).firstOrNull { it.address == p.deviceAddr }
-                if (dev == null || Store.manualDisconnect) { Store.btBusy = false; return }
+                if (dev == null || Store.manualDisconnect || dev.address == p.obdAddr) {
+                    finish()
+                    return
+                }
                 Bt.refresh(ctx) {
-                    if (Store.btConnectedName != null || tries >= 8) {
-                        Store.btBusy = false
+                    if (Store.btConnectedAddr == dev.address || tries >= 5) {
+                        finish()
                     } else {
                         tries++
                         Store.btBusy = true
                         Bt.connect(ctx, dev)
-                        handler.postDelayed(this, 6000)
+                        handler.postDelayed(this, 8000L + tries * 4000L)
                     }
                 }
             }
