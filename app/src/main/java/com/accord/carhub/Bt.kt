@@ -150,13 +150,12 @@ object AutoConnect {
                     }
                 }
             }
-        })
-    
+        
     @SuppressLint("MissingPermission")
     fun connectAudio(ctx: Context, dev: BluetoothDevice) {
         if (dev.address.isBlank() || dev.address == Prefs(ctx).obdAddr) return
-        val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val ad = bm?.adapter ?: return
+        val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
+        val ad = bm.adapter ?: return
         if (!ad.isEnabled) return
         ad.getProfileProxy(ctx, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
@@ -177,8 +176,8 @@ object AutoConnect {
     @SuppressLint("MissingPermission")
     fun disconnectAudio(ctx: Context, address: String) {
         if (address.isBlank()) return
-        val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val ad = bm?.adapter ?: return
+        val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
+        val ad = bm.adapter ?: return
         ad.getProfileProxy(ctx, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
                 val a2dp = proxy as? BluetoothA2dp
@@ -196,4 +195,6 @@ object AutoConnect {
             override fun onServiceDisconnected(profile: Int) {}
         }, BluetoothProfile.A2DP)
     }
+})
+}
 }
