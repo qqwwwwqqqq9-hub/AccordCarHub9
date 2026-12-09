@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.pm.PackageManager
@@ -151,29 +152,50 @@ object AutoConnect {
             }
         })
     }
+    }
 
     @SuppressLint("MissingPermission")
     fun connectAudio(ctx: Context, dev: BluetoothDevice) {
-        if (!hasPerm(ctx) || dev.address == Prefs(ctx).obdAddr) return
-        val ad = adapter(ctx) ?: return
+        if (dev.address.isBlank() || dev.address == Prefs(ctx).obdAddr) return
+        val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val ad = bm?.adapter ?: return
         if (!ad.isEnabled) return
-        withProxy(ctx, BluetoothProfile.A2DP) { proxy ->
-            try {
-                if (proxy.connectedDevices.none { it.address == dev.address })
-                    proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, dev)
-            } catch (_: Exception) { }
-        }
+        ad.getProfileProxy(ctx, object : BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
+                val a2dp = proxy as? BluetoothA2dp
+                try {
+                    if (a2dp != null && a2dp.connectedDevices.none { it.address == dev.address }) {
+                        BluetoothA2dp::class.java.getMethod("connect", BluetoothDevice::class.java).invoke(a2dp, dev)
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    try { ad.closeProfileProxy(BluetoothProfile.A2DP, proxy) } catch (_: Exception) { }
+                }
+            }
+            override fun onServiceDisconnected(profile: Int) {}
+        }, BluetoothProfile.A2DP)
     }
 
     @SuppressLint("MissingPermission")
     fun disconnectAudio(ctx: Context, address: String) {
-        if (address.isBlank() || !hasPerm(ctx)) return
-        withProxy(ctx, BluetoothProfile.A2DP) { proxy ->
-            proxy.connectedDevices.filter { it.address == address }.forEach { d ->
+        if (address.isBlank()) return
+        val bm = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+        val ad = bm?.adapter ?: return
+        ad.getProfileProxy(ctx, object : BluetoothProfile.ServiceListener {
+            override fun onServiceConnected(profile: Int, proxy: BluetoothProfile?) {
+                val a2dp = proxy as? BluetoothA2dp
                 try {
-                    proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java).invoke(proxy, d)
-                } catch (_: Exception) { }
+                    a2dp?.connectedDevices?.filter { it.address == address }?.forEach { d ->
+                        try {
+                            BluetoothA2dp::class.java.getMethod("disconnect", BluetoothDevice::class.java).invoke(a2dp, d)
+                        } catch (_: Exception) { }
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    try { ad.closeProfileProxy(BluetoothProfile.A2DP, proxy) } catch (_: Exception) { }
+                }
             }
-        }
+            override fun onServiceDisconnected(profile: Int) {}
+        }, BluetoothProfile.A2DP)
     }
 }
