@@ -12,7 +12,6 @@ object Obd {
 
     @Volatile private var running = false
     @Volatile private var currentSocket: BluetoothSocket? = null
-    @Volatile private var currentSocket: BluetoothSocket? = null
     @Volatile private var gen = 0
     @Volatile private var curSock: BluetoothSocket? = null
     @Volatile var wantScan = false
@@ -89,7 +88,6 @@ object Obd {
                 var s = dev.createRfcommSocketToServiceRecord(SPP)
                 sock = s
                 currentSocket = sock
-                currentSocket = sock
                 curSock = s
                 try {
                     s.connect()
@@ -98,7 +96,6 @@ object Obd {
                     if (!alive()) throw e
                     s = dev.createInsecureRfcommSocketToServiceRecord(SPP)
                     sock = s
-                currentSocket = sock
                 currentSocket = sock
                     curSock = s
                     s.connect()
