@@ -40,11 +40,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .iconbtn{width:42px;height:42px;border-radius:50%;background:var(--soft);border:1px solid var(--bd);display:grid;place-items:center}
 .iconbtn svg{width:20px;height:20px}
 
-#view{position:absolute;top:72px;bottom:104px;left:18px;right:18px}
-#dock{position:absolute;bottom:10px;left:18px;right:18px;height:84px;border-radius:26px;background:rgba(14,24,48,.85);border:1px solid var(--bd);display:flex;justify-content:space-evenly;align-items:center;padding:0 10px}
-.app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--dim);width:92px;height:70px;justify-content:center;border-radius:18px}
-.app i{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
-.app i svg{width:23px;height:23px}
+#view{position:absolute;top:72px;bottom:122px;left:18px;right:18px}
+#dock{position:absolute;bottom:8px;left:18px;right:18px;height:104px;border-radius:26px;background:rgba(14,24,48,.85);border:1px solid var(--bd);display:flex;justify-content:space-evenly;align-items:center;padding:0 10px}
+.app{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:15px;font-weight:700;white-space:nowrap;color:var(--dim);width:120px;height:90px;justify-content:center;border-radius:18px}
+.app i{width:54px;height:54px;border-radius:16px;display:grid;place-items:center}
+.app i svg{width:29px;height:29px}
 .app.on{background:rgba(255,255,255,.08);color:#fff}
 
 .pn{background:var(--panel);border:1px solid var(--bd);border-radius:22px;padding:16px;min-width:0;min-height:0}
@@ -299,7 +299,7 @@ const S=Object.assign({
  contacts:null,calls:null,dial:'',call:null,
  chat:[{r:'a',t:'هلا! أنا مساعد السيارة. اسألني عن الأعطال، الصيانة، أو أي شي يخص سيارتك.'}],
  faults:null,faultsDemo:false,check:null,accel:{state:'idle',t0:0,t:0},apps:null,appq:'',pick:null,
- peakHp:0,exType:'وقود',carName:'هوندا أكورد 2011',greetText:'',voiceText:'',bgOp:null,miniMode:'auto',miniSec:5,listenFor:''
+ peakHp:0,exType:'وقود',carName:'هوندا أكورد 2011',greetText:'',voiceText:'',bgOp:null,miniMode:'auto',miniSec:5,listenFor:'',speedSrc:'auto'
 },store.get('cfg',{}));
 const save=()=>{const o={};PERSIST.forEach(k=>o[k]=S[k]);store.set('cfg',o);syncPrefs()};
 function save2(){const o={};PERSIST.forEach(k=>o[k]=S[k]);try{localStorage.setItem('ah_cfg',JSON.stringify(o))}catch(e){toast('المساحة ممتلئة، جرّب صورة أصغر');return false}syncPrefs();return true}
@@ -386,7 +386,7 @@ function D(){
  const o=(S.nat&&S.nat.obd&&S.nat.obd.live)?S.nat.obd:null;
  const g=S.gps&&Date.now()-S.gps.t<6000?(typeof getBestSpeed==='function'?getBestSpeed():Math.round(S.gps.spd)):null;
  const k=v=>(v==null||v<0)?null:v;
- return{speed:o?o.speed:g,rpm:o?o.rpm:null,coolant:o?o.coolant:null,volts:o?o.volts:null,fuel:o?k(o.fuel):null,load:o?k(o.load):null,throttle:o?k(o.throttle):null,maf:o?k(o.maf):null};
+ const sr=S.speedSrc||'auto';return{speed:sr==='obd'?(o?o.speed:null):sr==='gps'?g:(o?o.speed:g),rpm:o?o.rpm:null,coolant:o?o.coolant:null,volts:o?o.volts:null,fuel:o?k(o.fuel):null,load:o?k(o.load):null,throttle:o?k(o.throttle):null,maf:o?k(o.maf):null};
 }
 const obdLive=()=>REAL?!!(S.nat&&S.nat.obd&&S.nat.obd.live):S.obdSim;
 const btName=()=>REAL?((S.nat&&S.nat.btName)||null):(S.btOn?S.phone:null);
@@ -748,6 +748,19 @@ V.car=()=>{const d=D(),rem=S.lastService+S.interval-S.odo,live=obdLive();
  </section></div>`};
 
 /* ---------- المزيد: مركز السيارة ---------- */
+function connGroup(){
+ const n0=S.nat||{},bn=btName(),live=obdLive(),src=S.speedSrc||'auto';
+ const tile=(act,col,icn,label,sub,sel)=>`<button class="tile mt ${sel?'sel':''}" data-act="${act}" style="height:104px"><i style="background:${col}33">${ic(icn,col,2)}</i><span style="font-size:15px">${label}</span><small>${sub}</small></button>`;
+ const phSub=bn?`متصل ✓ ${esc(bn)}`:(S.btBusy||n0.btBusy)?'جاري الاتصال...':'غير متصل';
+ const obSub=live?'متصل ✓':(n0.obdAddr?(n0.obdOn===false?'متوقف':esc(n0.obdStatus||'غير متصل')):'غير محدد');
+ return `<div><div class="sec2">الاتصال والسرعة</div><div class="tiles" style="grid-template-columns:repeat(5,1fr)">
+ ${tile('phbt','#3b82f6','bt','بلوتوث الجوال',phSub,!!bn)}
+ ${tile('obbt','#14b8a6','car','بلوتوث القطعة',obSub,live)}
+ ${tile('spd:obd','#f43f5e','gauge','السرعة: القطعة','OBD فقط',src==='obd')}
+ ${tile('spd:gps','#34d399','pin','السرعة: GPS','من الجوال',src==='gps')}
+ ${tile('spd:auto','#f5b840','gauge','السرعة: كليهما','القطعة ثم GPS',src==='auto')}
+ </div></div>`}
+
 const HUB=[
  ['السيارة',[['engine','قوة المحرك','bolt','#f43f5e'],['check','فحص السيارة','check','#34d399'],['faults','سجل الأعطال','warn','#f97316'],['fuel','الوقود والاستهلاك','fuel','#f5b840'],['accel','تسارع 0–100','timer','#38bdf8']]],
  ['رحلاتي',[['trips','رحلاتي','route','#8b5cf6'],['park','موقف السيارة','pin','#ec4899'],['exp','المصاريف','wallet','#14b8a6'],['remind','التذكيرات','bell','#fb923c'],['prayer','الصلاة والقبلة','mosque','#f5b840']]],
@@ -758,7 +771,7 @@ V.more=()=>`<section class="pn col" style="height:100%">
  <div class="row"><div class="grow"><h2 style="margin:0;font-size:24px">المزيد</h2><p class="sub">كل أدوات السيارة والشاشة</p></div>
   <div class="mini2" style="width:360px">${ic('sun','#f5b840',2).replace('<svg','<svg width="20" height="20"')}<input type="range" min="10" max="100" value="${S.bright}" id="bright" aria-label="السطوع"></div>
   <button class="moon ${S.night?'on':''}" data-act="night" aria-label="وضع الليل" title="وضع الليل">${ic('moon',S.night?'#f5b840':'#cbd5e1',2)}</button></div>
- <div class="scroll col" style="gap:10px;flex:1">${HUB.map(g=>`<div><div class="sec2">${g[0]}</div><div class="tiles" style="grid-template-columns:repeat(5,1fr)">${g[1].map(t=>`<button class="tile mt" ${t[0].startsWith('sys:')?`data-act="${t[0]}"`:`data-go="${t[0]}"`}><i style="background:${t[3]}33">${ic(t[2],t[3],2)}</i><span style="font-size:15px">${t[1]}</span></button>`).join('')}</div></div>`).join('')}</div>
+ <div class="scroll col" style="gap:10px;flex:1">${connGroup()}${HUB.map(g=>`<div><div class="sec2">${g[0]}</div><div class="tiles" style="grid-template-columns:repeat(5,1fr)">${g[1].map(t=>`<button class="tile mt" ${t[0].startsWith('sys:')?`data-act="${t[0]}"`:`data-go="${t[0]}"`}><i style="background:${t[3]}33">${ic(t[2],t[3],2)}</i><span style="font-size:15px">${t[1]}</span></button>`).join('')}</div></div>`).join('')}</div>
 </section>`;
 
 V.engine=()=>{const d=D();return `<div class="grid2" style="grid-template-columns:1fr 1fr">
@@ -1007,7 +1020,10 @@ const A={
  clearf(){if(REAL){if(!obdLive()){toast('اربط جهاز OBD أولاً');return 'skip'}nat('obdClear');S.faults=[];toast('تم مسح الأعطال')}else{S.faults=[];toast('تم مسح الأعطال (معاينة)')}},
  clearlog(){store.set('faultlog',[])},
  runcheck(){if(!(S.check&&S.check.run))runCheck();return 'skip'},
- btoff(){if(REAL)nat('btDisconnect');else S.btOn=false;toast('تم قطع الاتصال')},
+  btoff(){if(REAL)nat('btDisconnect');else S.btOn=false;toast('تم قطع الاتصال')},
+ phbt(){if(!REAL){toast('متاح في التطبيق الحقيقي');return 'skip'}const n=S.nat||{};if(btName()){nat('btDisconnect');toast('تم قطع بلوتوث الجوال');return 'skip'}if(n.phoneAddr&&n.phoneAddr!==n.obdAddr){nat('btConnect',n.phoneAddr);toast('جاري الاتصال بالجوال...');return 'skip'}toast('اختر الجوال من صفحة البلوتوث');go('bt');return 'skip'},
+ obbt(){if(!REAL){toast('متاح في التطبيق الحقيقي');return 'skip'}const n=S.nat||{};if(!n.obdAddr){toast('اختر جهاز OBD أولاً');go('bt');return 'skip'}const on=n.obdOn!==false;nat('obdToggle',on?'0':'1');toast(on?'تم إيقاف القطعة':'جاري الاتصال بالقطعة...');return 'skip'},
+ spd(a){S.speedSrc=a;save();toast(a==='obd'?'السرعة من القطعة فقط':a==='gps'?'السرعة من GPS فقط':'السرعة: القطعة، وإذا ما فيه فمن GPS')},
  bton(){if(REAL){toast('اختر الجوال من صفحة البلوتوث');go('bt');return 'skip'}S.btBusy=true;render();setTimeout(()=>{S.btBusy=false;if(S.btIsolate===false){S.btOn=true;}render()},600);return 'skip'},
  reqperms(){nat('requestPerms')}
 };
@@ -1034,7 +1050,7 @@ document.addEventListener('click',e=>{
   case 'app':if(REAL)nat('launchApp',arg);else toast('في التطبيق الحقيقي يفتح التطبيق');return;
   case 'sys':if(REAL)nat('sys',arg);else toast('في التطبيق الحقيقي يفتح إعدادات النظام');return;
   case 'btc':if(S.btIsolate!==false && S.obdLive){toast('عزل البلوتوث مفعّل — افصل OBD أولاً');return 'skip';}if(REAL)nat('btConnect',arg);else{S.btOn=true;S.phone='Galaxy S24'}toast('جاري الاتصال...');break;
-  case 'obdc':if(REAL){nat('setObd',arg);toast('تم اختيار جهاز OBD')}else{S.obdSim=!S.obdSim;toast(S.obdSim?'OBD متصل (محاكاة)':'OBD مقطوع')}break;
+  case 'obdc':if(REAL&&S.nat&&S.nat.phoneAddr===arg){toast('هذا هو الجوال، اختر جهاز OBD');return}if(REAL){nat('setObd',arg);toast('تم اختيار جهاز OBD')}else{S.obdSim=!S.obdSim;toast(S.obdSim?'OBD متصل (محاكاة)':'OBD مقطوع')}break;
   case 'delcam':{const c=store.get('cams',[]);c.splice(+arg,1);store.set('cams',c);break}
   case 'delexp':{const c=store.get('exp',[]);c.splice(+arg,1);store.set('exp',c);break}
   default:if(A[n]){if(A[n](arg)==='skip')return}
