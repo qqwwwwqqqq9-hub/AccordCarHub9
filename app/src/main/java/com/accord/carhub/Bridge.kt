@@ -2,10 +2,6 @@ package com.accord.carhub
 
 import android.Manifest
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.util.Base64
-import java.io.ByteArrayOutputStream
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
@@ -35,13 +31,7 @@ class Bridge(private val act: MainActivity) {
         o.put("btAddr", Store.btConnectedAddr ?: JSONObject.NULL)
         o.put("btBusy", Store.btBusy)
         o.put("obdAddr", prefs.obdAddr)
-        o.put("obdOn", prefs.obdOn)
-        o.put("phoneAddr", prefs.deviceAddr)
-        o.put("phoneName", prefs.deviceName)
         o.put("obdName", prefs.obdName)
-        o.put("screenAddr", prefs.screenAddr)
-        o.put("screenName", prefs.screenName)
-        o.put("obdOn", prefs.obdOn)
         o.put("obdStatus", Store.obdStatus)
         o.put(
             "obd", JSONObject()
@@ -75,7 +65,6 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun btConnect(addr: String) {
-        if (addr == prefs.obdAddr) return
         val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
         prefs.deviceAddr = dev.address
         prefs.deviceName = Bt.nameOf(dev)
@@ -89,18 +78,10 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun setObd(addr: String) {
-        if (addr == prefs.deviceAddr) return
         val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
         prefs.obdAddr = dev.address
         prefs.obdName = Bt.nameOf(dev)
-        prefs.obdOn = true
         Thread { Obd.restart(ctx) }.start()
-    }
-
-    @JavascriptInterface
-    fun obdToggle(on: String) {
-        prefs.obdOn = on == "1"
-        Thread { if (prefs.obdOn) Obd.restart(ctx) else Obd.stop() }.start()
     }
 
     @JavascriptInterface fun obdScan() { Obd.wantScan = true }
@@ -203,20 +184,6 @@ class Bridge(private val act: MainActivity) {
     }
 
     @JavascriptInterface
-    fun appIcon(pkg: String): String {
-        return try {
-            val d = ctx.packageManager.getApplicationIcon(pkg)
-            val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-            val c = Canvas(b)
-            d.setBounds(0, 0, 96, 96)
-            d.draw(c)
-            val o = ByteArrayOutputStream()
-            b.compress(Bitmap.CompressFormat.PNG, 100, o)
-            Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)
-        } catch (e: Exception) { "" }
-    }
-
-    @JavascriptInterface
     fun launchApp(pkg: String) {
         act.runOnUiThread {
             val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
@@ -253,6 +220,7 @@ class Bridge(private val act: MainActivity) {
             "lat" -> v.toFloatOrNull()?.let { prefs.lat = it }
             "lon" -> v.toFloatOrNull()?.let { prefs.lon = it }
             "apiKey" -> prefs.apiKey = v
+            "carName" -> prefs.carName = v
         }
     }
 
@@ -270,7 +238,23 @@ class Bridge(private val act: MainActivity) {
     }
 
     @JavascriptInterface fun requestPerms() { act.runOnUiThread { act.requestPerms() } }
-    @JavascriptInterface fun listen() { act.runOnUiThread { act.startSpeech() } }
+    @JavascriptInterface fun listen() { act.runOnUiThread { act.startSpeech("ai") } }
+    @JavascriptInterface fun listenFor(target: String) { act.runOnUiThread { act.startSpeech(target) } }
+
+    @JavascriptInterface
+    fun appIcon(pkg: String): String {
+        return try {
+            val d = ctx.packageManager.getApplicationIcon(pkg)
+            val size = 96
+            val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            d.setBounds(0, 0, size, size)
+            d.draw(c)
+            val os = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os)
+            android.util.Base64.encodeToString(os.toByteArray(), android.util.Base64.NO_WRAP)
+        } catch (e: Exception) { "" }
+    }
 
     // ───────── المساعد الذكي ─────────
     @JavascriptInterface
@@ -286,7 +270,7 @@ class Bridge(private val act: MainActivity) {
                         .put("max_tokens", 500)
                         .put(
                             "system",
-                            "أنت مساعد سيارة لهوندا أكورد موديل 2011. جاوب بالعربية بلهجة بسيطة وقصيرة (٣ إلى ٥ جمل). " +
+                            "أنت مساعد سيارة" + (if (prefs.carName.isNotBlank()) " (" + prefs.carName + ")" else " لهوندا أكورد موديل 2011") + ". جاوب بالعربية بلهجة بسيطة وقصيرة (٣ إلى ٥ جمل). " +
                                 "اشرح أكواد الأعطال OBD2 واقترح الحلول من الأسهل للأصعب، ونبّه إذا كان العطل خطير."
                         )
                         .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", question)))
@@ -310,19 +294,5 @@ class Bridge(private val act: MainActivity) {
             }
             act.js("window.onNative&&onNative('ai'," + JSONObject.quote(reply) + ")")
         }.start()
-    }
-
-    @JavascriptInterface
-    fun screenConnect(addr: String) {
-        if (addr.isBlank() || addr == prefs.obdAddr) return
-        val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
-        prefs.screenAddr = dev.address
-        prefs.screenName = Bt.nameOf(dev)
-        Bt.connectAudio(ctx, dev)
-    }
-
-    @JavascriptInterface
-    fun screenDisconnect() {
-        Bt.disconnectAudio(ctx, prefs.screenAddr)
     }
 }

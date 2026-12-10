@@ -37,13 +37,11 @@ class Prefs(ctx: Context) {
     private val sp = ctx.applicationContext.getSharedPreferences("carhub", Context.MODE_PRIVATE)
 
     var userName: String by SP(sp, "name", "")
+    var carName: String by SP(sp, "car_name", "")
     var deviceAddr: String by SP(sp, "dev_addr", "")
     var deviceName: String by SP(sp, "dev_name", "")
     var obdAddr: String by SP(sp, "obd_addr", "")
     var obdName: String by SP(sp, "obd_name", "")
-    var screenAddr: String by SP(sp, "screen_addr", "")
-    var screenName: String by SP(sp, "screen_name", "")
-    var obdOn: Boolean by SP(sp, "obd_on", true)
 
     var autoConnect: Boolean by SP(sp, "auto_connect", true)
     var autoOpen: Boolean by SP(sp, "auto_open", true)

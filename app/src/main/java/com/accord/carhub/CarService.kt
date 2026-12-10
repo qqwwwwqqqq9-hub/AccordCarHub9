@@ -117,7 +117,7 @@ class CarService : Service() {
         val pi = PendingIntent.getActivity(this, 7, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, "launch")
             .setSmallIcon(android.R.drawable.ic_menu_directions)
-            .setContentTitle("هوندا أكورد")
+            .setContentTitle("سقطرى")
             .setContentText("حياك الله، اضغط لفتح التطبيق")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -179,7 +179,7 @@ class CarService : Service() {
     private fun baseNotification(): Notification =
         NotificationCompat.Builder(this, "car")
             .setSmallIcon(android.R.drawable.ic_menu_directions)
-            .setContentTitle("هوندا أكورد")
+            .setContentTitle("سقطرى")
             .setContentText("الخدمة شغّالة")
             .setOngoing(true)
             .build()

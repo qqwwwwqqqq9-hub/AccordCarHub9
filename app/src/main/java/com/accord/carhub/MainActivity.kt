@@ -6,6 +6,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.net.Uri
+import android.webkit.ValueCallback
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -16,8 +18,6 @@ import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.net.Uri
-import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.content.ContextCompat
@@ -29,6 +29,7 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
     lateinit var web: WebView
+    private var speechTarget: String = "ai"
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private val handler = Handler(Looper.getMainLooper())
     private val btTick = object : Runnable {
@@ -58,7 +59,8 @@ class MainActivity : Activity() {
         requestPermissions(list.toTypedArray(), 11)
     }
 
-    fun startSpeech() {
+    fun startSpeech(target: String = "ai") {
+        speechTarget = target
         try {
             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -74,15 +76,24 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 31) {
-            val r = WebChromeClient.FileChooserParams.parseResult(resultCode, data)
-            fileCb?.onReceiveValue(r)
-            fileCb = null
-            return
-        }
         if (requestCode == 21 && resultCode == RESULT_OK) {
             val t = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (t != null) js("window.onNative&&onNative('speech'," + JSONObject.quote(t) + ")")
+            if (t != null) js("window.onNative&&onNative('speech'," + JSONObject.quote(t) + "," + JSONObject.quote(speechTarget) + ")")
+        }
+        if (requestCode == 31) {
+            var res: Array<Uri>? = null
+            if (resultCode == RESULT_OK && data != null) {
+                val clip = data.clipData
+                if (clip != null && clip.itemCount > 0) {
+                    val list = ArrayList<Uri>()
+                    for (n in 0 until clip.itemCount) list.add(clip.getItemAt(n).uri)
+                    res = list.toTypedArray()
+                } else if (data.data != null) {
+                    res = arrayOf(data.data!!)
+                }
+            }
+            fileCb?.onReceiveValue(res)
+            fileCb = null
         }
     }
 
@@ -134,22 +145,23 @@ class MainActivity : Activity() {
             }
 
             override fun onShowFileChooser(
-                view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
             ): Boolean {
                 fileCb?.onReceiveValue(null)
-                fileCb = cb
-                val i = Intent(Intent.ACTION_GET_CONTENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
-                    if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                }
+                fileCb = filePathCallback
                 return try {
+                    val i = Intent(Intent.ACTION_GET_CONTENT)
+                    i.addCategory(Intent.CATEGORY_OPENABLE)
+                    i.type = "image/*"
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
                     @Suppress("DEPRECATION")
                     startActivityForResult(Intent.createChooser(i, "اختر صورة"), 31)
                     true
                 } catch (e: Exception) {
+                    fileCb?.onReceiveValue(null)
                     fileCb = null
-                    cb.onReceiveValue(null)
                     false
                 }
             }

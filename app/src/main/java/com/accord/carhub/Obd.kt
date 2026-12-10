@@ -3,44 +3,29 @@ package com.accord.carhub
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import java.io.IOException
 import java.util.UUID
 import kotlin.concurrent.thread
 
+/** قراءة بيانات السيارة الحقيقية عبر جهاز ELM327 (بلوتوث) */
 object Obd {
     private val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
     @Volatile private var running = false
-    @Volatile private var currentSocket: BluetoothSocket? = null
-    @Volatile private var gen = 0
-    @Volatile private var curSock: BluetoothSocket? = null
     @Volatile var wantScan = false
     @Volatile var wantClear = false
 
-    @Synchronized
     fun start(ctx: Context) {
         val app = ctx.applicationContext
-        val p = Prefs(app)
-        val addr = p.obdAddr
-        if (running || addr.isEmpty() || !p.obdOn || !Bt.hasPerm(app)) return
+        val addr = Prefs(app).obdAddr
+        if (running || addr.isEmpty() || !Bt.hasPerm(app)) return
         running = true
-        val my = ++gen
         thread(isDaemon = true, name = "obd") {
-            try { loop(app, addr, my) } finally { if (gen == my) running = false }
+            try { loop(app, addr) } finally { running = false }
         }
     }
 
-    @Synchronized
-    fun stop() {
-        gen++
-        running = false
-        try { curSock?.close() } catch (_: Exception) { }
-        Store.obd = Store.obd.copy(live = false)
-        Store.obdStatus = "متوقف"
-    }
-
     fun restart(ctx: Context) {
-        stop()
+        running = false
         try { Thread.sleep(400) } catch (_: Exception) { }
         start(ctx)
     }
@@ -71,62 +56,39 @@ object Obd {
     }
 
     @SuppressLint("MissingPermission")
-    private fun loop(ctx: Context, addr: String, my: Int) {
+    private fun loop(ctx: Context, addr: String) {
         val ad = Bt.adapter(ctx) ?: return
-        fun alive() = running && gen == my
-        var fail = 0
-        while (alive()) {
+        while (running) {
             var sock: BluetoothSocket? = null
             try {
-                var w = 0
-                while (alive() && Store.btBusy && w < 24) { Thread.sleep(500); w++ }
-                if (!alive()) break
-
                 Store.obdStatus = "جاري الاتصال بجهاز OBD..."
                 val dev = ad.getRemoteDevice(addr)
                 try { ad.cancelDiscovery() } catch (_: Exception) { }
-                var s = dev.createRfcommSocketToServiceRecord(SPP)
-                sock = s
-                currentSocket = sock
-                curSock = s
-                try {
-                    s.connect()
-                } catch (e: Exception) {
-                    try { s.close() } catch (_: Exception) { }
-                    if (!alive()) throw e
-                    s = dev.createInsecureRfcommSocketToServiceRecord(SPP)
-                    sock = s
-                currentSocket = sock
-                    curSock = s
-                    s.connect()
-                }
-                val ins = s.inputStream
-                val out = s.outputStream
+                sock = dev.createRfcommSocketToServiceRecord(SPP)
+                sock.connect()
+                val ins = sock.inputStream
+                val out = sock.outputStream
 
-                var miss = 0
                 fun cmd(c: String): String {
                     out.write((c + "\r").toByteArray())
                     out.flush()
                     val sb = StringBuilder()
                     val end = System.currentTimeMillis() + 4000
-                    var gotPrompt = false
                     while (System.currentTimeMillis() < end) {
                         if (ins.available() > 0) {
                             val ch = ins.read().toChar()
-                            if (ch == '>') { gotPrompt = true; break }
+                            if (ch == '>') break
                             sb.append(ch)
                         } else Thread.sleep(15)
                     }
-                    if (gotPrompt) miss = 0 else if (++miss >= 3) throw IOException("obd timeout")
                     return sb.toString().replace("\r", " ").replace("\n", " ").trim()
                 }
 
                 cmd("ATZ"); cmd("ATE0"); cmd("ATL0"); cmd("ATS0"); cmd("ATH0"); cmd("ATSP0")
                 Store.obdStatus = "متصل"
-                fail = 0
 
                 var n = 0
-                while (alive()) {
+                while (running) {
                     var d = Store.obd
                     bytes(cmd("010D"), "410D")?.getOrNull(0)?.let { d = d.copy(speed = it) }
                     bytes(cmd("010C"), "410C")?.let { if (it.size >= 2) d = d.copy(rpm = (it[0] * 256 + it[1]) / 4) }
@@ -156,23 +118,16 @@ object Obd {
                     Thread.sleep(150)
                 }
             } catch (e: Exception) {
-                if (gen == my) {
-                    Store.obd = Store.obd.copy(live = false)
-                    Store.obdStatus = "غير متصل"
-                }
-                if (alive()) {
-                    fail++
-                    var ms = minOf(5000L * fail, 20000L)
-                    while (ms > 0 && alive()) { Thread.sleep(500); ms -= 500 }
+                Store.obd = Store.obd.copy(live = false)
+                Store.obdStatus = "غير متصل"
+                if (running) {
+                    try { Thread.sleep(5000) } catch (_: Exception) { }
                 }
             } finally {
                 try { sock?.close() } catch (_: Exception) { }
-                if (curSock === sock) curSock = null
             }
         }
-        if (gen == my) {
-            Store.obd = Store.obd.copy(live = false)
-            Store.obdStatus = "غير متصل"
-        }
+        Store.obd = Store.obd.copy(live = false)
+        Store.obdStatus = "غير متصل"
     }
 }
