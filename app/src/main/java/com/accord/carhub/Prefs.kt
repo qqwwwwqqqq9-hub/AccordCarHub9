@@ -38,6 +38,7 @@ class Prefs(ctx: Context) {
 
     var userName: String by SP(sp, "name", "")
     var carName: String by SP(sp, "car_name", "")
+    var resPct: Int by SP(sp, "res_pct", 100)
     var deviceAddr: String by SP(sp, "dev_addr", "")
     var deviceName: String by SP(sp, "dev_name", "")
     var obdAddr: String by SP(sp, "obd_addr", "")

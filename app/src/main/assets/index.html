@@ -854,8 +854,8 @@ function renderTop(){
  const p=prayerState(),c=clockParts(),live=obdLive(),bn=btName();
  $('#top').innerHTML=`<button class="iconbtn" data-go="settings" aria-label="الإعدادات">${ic('set','#cbd5e1',2)}</button>
  <button class="pill" data-go="prayer">${ic('mosque','#f5b840',2)}<span>${p.next} ${fmtH(p.nextH)}</span><small>بعد ${left(p.mins)}</small></button>
- <button class="pill" data-go="bt"><span class="dot ${live?'g':''}"></span>${live?'متصل بالسيارة':'اربط القطعة'}<small>OBD</small></button>
- <button class="pill" data-go="bt">${ic('bt','#38bdf8',2)}${bn?esc(bn):(S.nat&&S.nat.btBusy)||S.btBusy?'جاري الاتصال...':'غير متصل'}</button>
+ <button class="pill" data-go="obdpg"><span class="dot ${live?'g':''}"></span>${live?'متصل بالسيارة':'اربط القطعة'}<small>OBD</small></button>
+ <button class="pill" data-go="btdev">${ic('bt','#38bdf8',2)}${bn?esc(bn):(S.nat&&S.nat.btBusy)||S.btBusy?'جاري الاتصال...':'غير متصل'}</button>
  <span class="sp"></span><div class="dates">${dateStr()}<br>${hijri()}</div><div class="clock"><span>${c.ap}</span><b>${c.t}</b></div>`;
 }
 function render(){
@@ -1412,11 +1412,7 @@ A.back=()=>{if(dlgEl.classList.contains('on')){dlgClose();return 'skip'}if(fsx.c
  A._back=true;go(r||'home');A._back=false;return 'skip'};
 A.strip=()=>{S.stripHide=!S.stripHide;saveX()};
 const _rt=renderTop;
-renderTop=function(){_rt();const t=$('#top');if(!t)return;
- const pills=[...t.querySelectorAll('button.pill')];
- if(pills.length){const st=document.createElement('div');st.className='strip'+(S.stripHide?' h':'');pills[0].before(st);pills.forEach(p=>st.appendChild(p));
-  const ar=document.createElement('button');ar.className='iconbtn';ar.dataset.act='strip';ar.setAttribute('aria-label','إظهار أو إخفاء الشريط');ar.textContent=S.stripHide?'‹':'›';ar.style.fontSize='24px';st.before(ar)}
- const b=document.createElement('button');b.className='chip back';b.dataset.act='back';b.textContent='رجوع ›';b.style.opacity=(S.route==='home'&&!S.hist.length)?.45:1;t.prepend(b)};
+renderTop=function(){_rt();wrapStrip();fixBack()};
 
 /* ---------- نافذة ملء الشاشة (فحص الشاشة واللمس) ---------- */
 const fsx=document.createElement('div');fsx.id='fsx';$('#stage').appendChild(fsx);
@@ -1653,7 +1649,7 @@ const _rdc={};const roadBgCached=id=>_rdc[id]||(_rdc[id]=wallBgOf(id));
 function thumb(t){const pr=`rgba(${t.panel||'16,28,56'},${Math.min(1,(t.cardOp||78)/100+.1)})`,ac=t.acc,rx=Math.max(1,(t.rad||22)/8),dr=Math.max(1,(t.dockR||26)/8),fg=t.fg||'#eef3ff';
  const P=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${pr}" stroke="${ac}" stroke-opacity=".35" stroke-width=".6"/>`;
  const R=(x,y,w,h,o,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.2" fill="${f||ac}" opacity="${o||.5}"/>`;
- const T=(x,y,s,z,f,a)=>`<text x="${x}" y="${y}" font-size="${z}" font-weight="700" fill="${f||fg}" text-anchor="${a||'middle'}" font-family="sans-serif">${s}</text>`;
+ const T=(x,y,s,z,f,a)=>`<text ${thumb.flip?`transform="translate(${x},${y}) scale(-1,1)" x="0" y="0"`:`x="${x}" y="${y}"`} font-size="${z}" font-weight="700" fill="${f||fg}" text-anchor="${a||'middle'}" font-family="sans-serif">${s}</text>`;
  const ap=(cx,cy,r,a0,a1)=>{const q=a=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];const[x0,y0]=q(a0),[x1,y1]=q(a1);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
  const gm=(cx,cy,r)=>{const g=t.gauge||'classic';
   if(g==='bar')return R(cx-r,cy+r*.5,r*2,r*.32,.15,'#fff')+R(cx-r,cy+r*.5,r*1.2,r*.32,.95)+T(cx,cy+r*.2,'120',r*.9);
@@ -1661,14 +1657,15 @@ function thumb(t){const pr=`rgba(${t.panel||'16,28,56'},${Math.min(1,(t.cardOp||
   const w=g==='bold'?r*.38:g==='thin'?r*.07:r*.18;
   return `<path d="${ap(cx,cy,r,135,405)}" fill="none" stroke="#fff" stroke-opacity=".13" stroke-width="${w}" stroke-linecap="round"/>`+(g==='neon'?`<path d="${ap(cx,cy,r,135,300)}" fill="none" stroke="${ac}" stroke-opacity=".28" stroke-width="${w*2.4}" stroke-linecap="round"/>`:'')+`<path d="${ap(cx,cy,r,135,300)}" fill="none" stroke="${ac}" stroke-width="${w}" stroke-linecap="round"/>`+T(cx,cy+r*.3,'120',r*.8)};
  let b='';const L=t.layout||'classic';
- if(L==='classic'){b=P(84,5,72,66)+R(118,12,34,30,.2)+gm(100,34,15)+[0,1,2,3].map(i=>R(88+i*16.5,52,14,14,.22,'#fff')).join('')+P(4,5,76,35)+`<path d="M8 36L76 10" stroke="${ac}" stroke-width="1.2" opacity=".8"/>`+P(4,44,76,27)+`<circle cx="66" cy="57" r="6" fill="#fff"/>`+R(10,52,40,2.5,.5,'#fff')+R(10,58,28,2,.3,'#fff')}
+ if(L==='classic'){const hh=thumb.hl||{},cw=hh.cw==='s'?60:hh.cw==='w'?84:72,cx=156-cw,lw=cx-8,mY=hh.pf?36:5,pY=hh.pf?5:44;
+  b=P(cx,5,cw,66)+R(cx+cw*.47,12,cw*.5,30,.2)+gm(cx+cw*.22,34,Math.min(15,cw*.2))+[0,1,2,3].map(i=>R(cx+4+i*((cw-8)/4),52,(cw-8)/4-2,14,.22,'#fff')).join('')+P(4,mY,lw,35)+`<path d="M8 ${mY+31}L${lw-4} ${mY+5}" stroke="${ac}" stroke-width="1.2" opacity=".8"/>`+P(4,pY,lw,27)+`<circle cx="${lw-10}" cy="${pY+13}" r="6" fill="#fff"/>`+R(10,pY+8,Math.max(10,lw-30),2.5,.5,'#fff')+R(10,pY+14,Math.max(8,lw-48),2,.3,'#fff')}
  else if(L==='wide'){b=P(4,5,34,50)+T(21,20,'8:43',8)+R(9,32,24,5,.25,'#fff')+R(9,40,24,5,.25,'#fff')+P(42,5,76,50)+R(72,10,40,42,.1,'#fff')+gm(80,30,19)+P(122,5,34,50)+[0,1,2,3,4].map(i=>R(126,10+i*9,26,6,i===1?.6:.2,i===1?ac:'#fff')).join('')+P(4,58,152,13)+`<circle cx="14" cy="64.5" r="4" fill="#fff"/>`+R(30,62,70,2,.4,'#fff')}
  else if(L==='drive'){b=P(4,5,40,66)+T(24,18,'8:43',8)+[0,1,2].map(i=>R(9,26+i*14,30,10,.22,'#fff')).join('')+P(48,5,64,66)+gm(80,32,21)+[0,1,2].map(i=>R(54+i*19,55,17,10,.25,'#fff')).join('')+P(116,5,40,66)+[0,1,2].map(i=>R(121,10+i*14,30,10,.22,'#fff')).join('')+R(121,54,30,12,.5)}
  else if(L==='cockpit'){b=P(4,5,30,66)+T(19,17,'8:43',7)+[0,1,2].map(i=>R(8,25+i*14,22,10,.22,'#fff')).join('')+P(38,5,84,66)+gm(80,30,25)+R(46,56,68,11,.28,'#fff')+`<circle cx="53" cy="61.5" r="3.5" fill="#fff"/>`+P(126,5,30,66)+[0,1,2].map(i=>R(130,10+i*14,22,10,.22,'#fff')).join('')+R(130,54,22,12,.5)}
  else if(L==='hud'){b=T(14,13,'8:43',7)+T(146,13,'18:30',5,'#fff')+gm(80,36,27)+[0,1,2,3,4].map(i=>P(10+i*29,60,26,12)).join('')}
  else if(L==='split'){b=P(4,5,88,66)+R(8,9,80,58,.14,'#fff')+gm(48,36,24)+P(96,5,60,24)+T(126,22,'8:43',10)+P(96,32,60,23)+[0,1,2].map(i=>R(100,36+i*6,52,3.5,i===1?.7:.25,i===1?ac:'#fff')).join('')+P(96,58,60,13)+`<circle cx="104" cy="64.5" r="4" fill="#fff"/>`+R(112,63,38,2,.4,'#fff')}
  const dock=`<rect x="5" y="75" width="150" height="11" rx="${dr}" fill="${pr}" stroke="${ac}" stroke-opacity=".3" stroke-width=".5"/>`+[0,1,2,3,4,5,6,7].map(i=>`<rect x="${13+i*18}" y="77.5" width="8" height="6" rx="1.8" fill="${i===0?ac:'#8fa3c9'}" opacity="${i===0?1:.55}"/>`).join('');
- return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">${b}${dock}</svg>`}
+ return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">${thumb.flip?`<g transform="translate(160,0) scale(-1,1)">${b}</g>`:b}${dock}</svg>`}
 const thCard2=(t,mine)=>`<div class="wpw"><button class="tc ${S.themeId===t.id?'sel':''}" style="background:${t.stage||'#0a1530'}" data-act="th:${t.id}">${t.road?`<span class="rd" style="background:${roadBgCached(t.road).replace(/"/g,'&quot;')}"></span>`:''}${thumb(t)}<b>${S.themeId===t.id?'✓ ':''}${esc(t.n)}</b></button>${mine?`<button class="x" data-act="delth:${t.id}" aria-label="حذف">✕</button>`:''}</div>`;
 V.themes=()=>{const g={};TH.forEach(t=>(g[t.grp||'أخرى']=g[t.grp||'أخرى']||[]).push(t));const my=myTh();
  const order=['رياضية وسوبر','فاخرة','كلاسيكية','واسعة وسائق','الأصلية'];
@@ -1726,7 +1723,7 @@ V.hud=()=>pg('شاشة HUD','سرعة كبيرة معكوسة تنعكس على 
 
 /* ---------- تنبيه حد السرعة ---------- */
 A.spon=()=>{const a=SPAL();a.on=!a.on;sset('spal',a)};A.spv=v=>{const a=SPAL();a.v=Math.max(40,Math.min(300,a.v+(+v)));sset('spal',a)};
-V.spal=()=>{const a=SPAL();return pg('تنبيه حد السرعة','يتنبه صوتياً إذا تعدّيت السرعة اللي تحددها',set('التنبيه','',`<button class="chip ${a.on?'on':''}" data-act="spon">${a.on?'مفعّل':'متوقف'}</button>`)+`<div class="pn" style="background:var(--soft);text-align:center"><small class="dim">الحد</small><div style="font-size:64px;font-weight:800;line-height:1.1">${a.v}</div><div class="row" style="justify-content:center;gap:10px"><button class="btn out" data-act="spv:-10">−10</button><button class="btn out" data-act="spv:-5">−5</button><button class="btn out" data-act="spv:5">+5</button><button class="btn out" data-act="spv:10">+10</button></div></div><div class="dim" style="font-size:12px;line-height:1.8">يكرر التنبيه كل 20 ثانية بحد أقصى. السرعة من المصدر اللي اخترته للعداد.</div>`)};
+V.spal=()=>{const a=SPAL();return pg('تنبيه حد السرعة','يتنبه صوتياً إذا تعدّيت السرعة اللي تحددها',set('التنبيه','',`<button class="chip ${a.on?'on':''}" data-act="spon">${a.on?'مفعّل':'متوقف'}</button>`)+`<div class="pn" style="background:var(--soft);text-align:center"><small class="dim">الحد</small><div style="font-size:64px;font-weight:800;line-height:1.1">${a.v}</div><div class="row" style="justify-content:center;gap:10px"><button class="btn out" data-act="spv:-10"><bdi dir="ltr">−10</bdi></button><button class="btn out" data-act="spv:-5"><bdi dir="ltr">−5</bdi></button><button class="btn out" data-act="spv:5"><bdi dir="ltr">+5</bdi></button><button class="btn out" data-act="spv:10"><bdi dir="ltr">+10</bdi></button></div></div><div class="dim" style="font-size:12px;line-height:1.8">يكرر التنبيه كل 20 ثانية بحد أقصى. السرعة من المصدر اللي اخترته للعداد.</div>`)};
 
 /* ---------- تذكيرات الصيانة ---------- */
 const MDEF=[['تغيير الزيت',5000,180],['فلتر الهواء',15000,365],['الفرامل',25000,0],['تدوير الإطارات',10000,0],['سائل التبريد',40000,730],['فلتر المكيف',15000,365],['بطارية السيارة',0,730]];
@@ -1761,6 +1758,143 @@ A.vcgo=()=>{runCmd(($('#vcin')||{}).value);return 'skip'};A.vcmic=()=>{if(REAL)n
 V.vcmd=()=>pg('الأوامر الصوتية','قول وين تبي تروح وأفتحها لك',`<button class="btn" data-act="vcmic" style="font-size:20px;padding:18px">🎙 اضغط وتكلّم</button><input class="txt" id="vcin" placeholder="أو اكتب الأمر هنا" aria-label="أمر">${btn('تنفيذ','vcgo','out')}<div class="sec2">أمثلة</div><div class="dim" style="line-height:2.1">«افتح الخرائط» • «الموسيقى» • «الاتصال» • «التطبيقات» • «الثيمات» • «حالة السيارة» • «حساسات» • «رادار» • «بوصلة» • «تسجيل رحلة» • «تقييم القيادة» • «الصيانة» • «الوثائق» • «HUD» • «رجوع»</div>`);
 
 HUB.splice(1,0,['القيادة',[['rec','تسجيل الرحلات','route','#8b5cf6'],['score','تقييم القيادة','gauge','#34d399'],['hud','شاشة HUD','sun','#38bdf8'],['spal','تنبيه السرعة','bell','#f43f5e'],['maint2','تذكيرات الصيانة','check','#f5b840'],['docs','مواعيد الوثائق','list','#fb923c'],['autoth','الثيم التلقائي','moon','#818cf8'],['vcmd','أوامر صوتية','mic','#ec4899']]]);
+
+/* ================= v5: رجوع ثابت + بلوتوث داخلي + الدقة + الترتيب ================= */
+(function(){const st=document.createElement('style');st.textContent=`
+#backfab{position:absolute;top:14px;right:20px;z-index:30;height:40px}
+#top{padding:0 140px 0 20px!important}
+.mir{direction:ltr}.mir>*{direction:rtl}
+.rev{flex-direction:column-reverse!important}
+.fx-mid *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.fx-low *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;animation:none!important;transition:none!important;filter:none!important}
+.dv{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--soft);border-radius:16px;flex:none}
+.dv .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.dv .ic svg{width:22px;height:22px}
+.dv .nm{flex:1;min-width:0}.dv .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv .nm small{opacity:.6;font-size:12px;direction:ltr;display:block;text-align:right}
+.sig{display:inline-flex;gap:2px;align-items:flex-end;height:14px}.sig i{width:3px;background:var(--fg);opacity:.25;border-radius:1px}.sig i.on{opacity:.9;background:var(--cyan)}
+.bdg{padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--bd)}.bdg.g{color:#34d399;border-color:#34d399}.bdg.b{color:var(--cyan);border-color:var(--cyan)}
+.mv{display:flex;gap:6px;align-items:center}.mv button{width:38px;height:38px;border-radius:12px;border:1px solid var(--bd);background:var(--soft);color:var(--fg);font-size:18px}
+`;document.head.appendChild(st)})();
+
+function keepScroll(fn){const s=document.querySelector('#view .scroll'),y=s?s.scrollTop:0;fn();const n=document.querySelector('#view .scroll');if(n)n.scrollTop=y}
+
+/* ---------- شريط الأعلى + رجوع ثابت ---------- */
+const TOPK=['prayer','obdpg','btdev'];
+function topOrder(){const l=sget('topord',[]).filter(k=>TOPK.includes(k));TOPK.forEach(k=>{if(!l.includes(k))l.push(k)});return l}
+function wrapStrip(){const t=document.getElementById('top');if(!t||t.querySelector('.strip'))return;
+ const pills=[...t.querySelectorAll(':scope>button.pill')];if(!pills.length)return;
+ const st=document.createElement('div');st.className='strip'+(S.stripHide?' h':'');pills[0].before(st);pills.forEach(p=>st.appendChild(p));
+ const ar=document.createElement('button');ar.className='iconbtn';ar.dataset.act='strip';ar.setAttribute('aria-label','إظهار أو إخفاء الشريط');ar.textContent=S.stripHide?'‹':'›';ar.style.fontSize='24px';st.before(ar)}
+function fixBack(){const st=document.getElementById('stage');if(!st)return;let b=document.getElementById('backfab');
+ if(!b){b=document.createElement('button');b.id='backfab';b.className='chip back';b.dataset.act='back';b.textContent='رجوع ›';b.setAttribute('aria-label','رجوع');st.appendChild(b)}
+ b.style.opacity=(S.route==='home'&&!(S.hist&&S.hist.length))?.45:1;
+ const to=topOrder();document.querySelectorAll('#top .strip>.pill').forEach(p=>{const i=to.indexOf(p.dataset.go);p.style.order=i<0?9:i})}
+setInterval(()=>{try{wrapStrip();fixBack()}catch(e){}},1200);
+
+/* ---------- بلوتوث داخل التطبيق ---------- */
+const BTX={scan:false,list:[],on:true,perm:true,sig:'',lastScan:0};
+const DEMO0=[{n:'Galaxy S24',a:'AA:01',b:12,r:-52,k:'phone',c:true,o:false},{n:'OBDII',a:'AA:02',b:12,r:-60,k:'obd',c:false,o:true,oc:true},{n:'Car Audio',a:'AA:03',b:12,r:-70,k:'car',c:false,o:false},{n:'Pixel Tablet',a:'AA:04',b:10,r:-80,k:'tablet',c:false,o:false},{n:'iPhone 15',a:'AA:05',b:10,r:-75,k:'phone',c:false,o:false}];
+function btFetch(){if(!REAL){if(!BTX.list.length)BTX.list=JSON.parse(JSON.stringify(DEMO0));return}
+ try{const j=JSON.parse(nat('btNearby')||'{}');BTX.scan=!!j.scanning;BTX.perm=j.scanPerm!==false;BTX.on=j.on!==false;BTX.list=j.list||[]}catch(e){}}
+function btAutoScan(){if(Date.now()-BTX.lastScan<20000)return;BTX.lastScan=Date.now();if(REAL)nat('btScan');else{BTX.scan=true;setTimeout(()=>{BTX.scan=false;keepScroll(render)},2500)}}
+setInterval(()=>{if(S.route!=='btdev'&&S.route!=='obdpg')return;if(dlgEl.classList.contains('on'))return;btFetch();
+ const n=S.nat||{},sig=JSON.stringify([BTX.scan,BTX.list,n.obdStatus,n.ecu,n.obdOff]);if(sig!==BTX.sig){BTX.sig=sig;keepScroll(render)}},1800);
+const _go6=go;go=function(r){_go6(r);if(r==='btdev'||r==='obdpg'){btFetch();btAutoScan();BTX.sig=''}};
+const KIND={phone:['جوال','phone','#22c55e'],car:['سيارة','car','#f97316'],audio:['صوت','vol','#ec4899'],tablet:['تابلت','apps','#8b5cf6'],obd:['قطعة OBD','pulse','#14b8a6'],other:['جهاز','bt','#38bdf8']};
+const sigBars=r=>{if(!r)return '';const n=r>-60?4:r>-70?3:r>-80?2:1;return `<span class="sig">${[1,2,3,4].map(i=>`<i class="${i<=n?'on':''}" style="height:${3+i*3}px"></i>`).join('')}</span>`};
+function devRow(d,page){const K=KIND[d.k]||KIND.other,bonded=d.b===12;let acts='',bd='';
+ if(d.c||d.oc)bd='<span class="bdg g">متصل</span>';else if(bonded)bd='<span class="bdg b">مقترن</span>';else bd='<span class="bdg">جديد</span>';
+ if(page==='btdev'){
+  if(d.k==='obd'||d.o)acts=`<span class="dim" style="font-size:12px">تُدار من صفحة القطعة</span><button class="chip" data-go="obdpg">فتح</button>`;
+  else if(!bonded)acts=`<button class="chip on" data-act="btpair:${d.a}">اقتران</button>`;
+  else acts=(d.c?`<button class="chip" data-act="btunlink:${d.a}">فصل</button>`:`<button class="chip on" data-act="btlink:${d.a}">اتصال</button>`)+`<button class="chip" data-act="btunpair:${d.a}">نسيان</button>`}
+ else{
+  if(d.o)acts=`<span class="dim" style="font-size:12px">القطعة الحالية</span>`;
+  else if(!bonded)acts=`<button class="chip on" data-act="btpair:${d.a}">اقتران</button>`;
+  else acts=`<button class="chip on" data-act="obdset:${d.a}">استخدمه كقطعة</button>`}
+ return `<div class="dv"><i class="ic" style="background:${K[2]}">${ic(K[1],'#fff',2)}</i><div class="nm"><b>${esc(d.n)}</b><small>${esc(d.a)}</small></div><span style="font-size:12px;opacity:.7">${K[0]}</span>${sigBars(d.r)}${bd}<div class="row" style="gap:6px;flex:none">${acts}</div></div>`}
+const scanBtn=()=>`<button class="btn" data-act="btscan" ${BTX.scan?'style="opacity:.6"':''}>${BTX.scan?'⏳ جاري البحث...':'🔍 ابحث عن أجهزة'}</button>`;
+const btWarn=()=>(!BTX.perm&&REAL?`<div class="dim" style="font-size:13px;color:#f5b840">اسمح للتطبيق بإذن «الأجهزة القريبة» (أو الموقع) عشان يقدر يبحث.</div>`:'')+(!BTX.on&&REAL?`<div class="dim" style="font-size:13px;color:#f5b840">البلوتوث مطفأ، التطبيق بيحاول يشغله لما تبدأ البحث.</div>`:'');
+V.btdev=()=>{const L=BTX.list.filter(d=>d.k!=='obd'&&!d.o),cn=L.filter(d=>d.c),bd=L.filter(d=>!d.c&&d.b===12),nw=L.filter(d=>d.b!==12);
+ const sec=(t,a)=>a.length?`<div class="sec2">${t}</div>`+a.map(d=>devRow(d,'btdev')).join(''):'';
+ return pg('بلوتوث الأجهزة','جوالات وسيارة وسماعات: ابحث واقرن واتصل بأكثر من جهاز مع بعض',scanBtn()+btWarn()+sec('المتصلة الآن',cn)+sec('المقترنة',bd)+sec('أجهزة قريبة جديدة',nw)+(L.length?'':'<div class="dim" style="padding:10px">ما لقيت أجهزة بعد. اضغط «ابحث» وتأكد أن الجهاز الثاني ظاهر للأجهزة القريبة.</div>')+`<div class="dim" style="font-size:12px;line-height:1.9;margin-top:6px">• القطعة (OBD) لها صفحة مستقلة عشان ما تتعارض مع الجوالات.<br>• الصوت والمكالمات يديرها نظام الجهاز، وبعض الأجهزة ما تقبل كل أنواع الاتصال من التطبيق.</div>`,`<button class="chip" data-go="obdpg">قطعة OBD</button>`)};
+V.obdpg=()=>{const n=S.nat||{},live=obdLive(),off=!!n.obdOff,addr=REAL?n.obdAddr:'AA:02',name=REAL?n.obdName:'OBDII',st=REAL?(n.obdStatus||'غير متصل'):(S.obdSim?'متصل':'غير متصل');
+ const card=`<div class="pn" style="background:var(--soft);flex:none"><div class="row" style="justify-content:space-between;align-items:center"><div><small class="dim">القطعة المختارة</small><div style="font-size:20px;font-weight:700">${addr?esc(name||addr):'لم تختر قطعة بعد'}</div>${addr?`<small class="dim" style="direction:ltr;display:block;text-align:right">${esc(addr)}</small>`:''}</div><span class="bdg ${live?'g':''}">${esc(st)}</span></div>${REAL&&live&&n.ecu===false?'<div class="dim" style="margin-top:8px;font-size:13px">القطعة متصلة، لكن السيارة مطفأة أو ما ترد. شغّل السيارة وبتتحدث القراءات لحالها.</div>':''}</div>`;
+ const acts=`<div class="row" style="flex-wrap:wrap;gap:10px">${addr?(off?btn('▶ تشغيل الاتصال','obdstart'):btn('↻ إعادة الاتصال','obdstart')+btn('⏹ إيقاف','obdstop','out')):''}${btn(BTX.scan?'⏳ جاري البحث...':'🔍 ابحث عن القطعة','btscan','out')}</div>`;
+ const L=BTX.list,ob=L.filter(d=>d.k==='obd'||d.o),ot=L.filter(d=>!(d.k==='obd'||d.o));
+ return pg('قطعة OBD','صفحة خاصة بالقطعة فقط، مستقلة عن بلوتوث الجوالات',card+acts+btWarn()+(ob.length?`<div class="sec2">أجهزة تشبه القطعة</div>`+ob.map(d=>devRow(d,'obdpg')).join(''):'')+(ot.length?`<div class="sec2">أجهزة أخرى (لو قطعتك اسمها غير معتاد)</div>`+ot.map(d=>devRow(d,'obdpg')).join(''):'')+`<div class="dim" style="font-size:12px;line-height:1.9;margin-top:6px">• أول مرة: اقرن القطعة (الرقم السري غالباً 1234 أو 0000 أو 6789).<br>• لو تقطّع الاتصال، التطبيق يعيد المحاولة تدريجياً بدون ما يعلّق.<br>• «إيقاف» يوقف الاتصال لين تضغط تشغيل.</div>`,`<button class="chip" data-go="btdev">بلوتوث الأجهزة</button>`)};
+const dset=(a,p)=>{const d=BTX.list.find(x=>x.a===a);if(d)Object.assign(d,p)};
+A.btscan=()=>{BTX.lastScan=Date.now();if(REAL){const ok=nat('btScan');if(ok===false)toast('ما قدرت أبدأ البحث: تأكد من الإذن وتشغيل البلوتوث والموقع');BTX.scan=ok!==false}else{BTX.scan=true;setTimeout(()=>{BTX.scan=false;keepScroll(render)},2500)}return};
+A.btpair=a=>{if(REAL){nat('btPair',a);toast('وافق على طلب الاقتران اللي بيطلع على الشاشة')}else{dset(a,{b:12});toast('معاينة: تم الاقتران')}};
+A.btunpair=a=>{if(REAL)nat('btUnpair',a);else dset(a,{b:10,c:false});toast('تم نسيان الجهاز')};
+A.btlink=a=>{if(REAL){nat('btLink',a);toast('جاري الاتصال...')}else{dset(a,{c:true});toast('معاينة: متصل')}};
+A.btunlink=a=>{if(REAL){nat('btUnlink',a);toast('جاري الفصل...')}else{dset(a,{c:false})}};
+A.obdset=a=>{if(REAL){nat('setObd',a);toast('تم اختيار القطعة، جاري الاتصال')}else{BTX.list.forEach(d=>d.o=d.a===a);S.obdSim=true;toast('معاينة: تم اختيار القطعة')}};
+A.obdstop=()=>{if(REAL){nat('obdStop');if(S.nat)S.nat.obdOff=true}else S.obdSim=false};
+A.obdstart=()=>{if(REAL){nat('obdStart');if(S.nat)S.nat.obdOff=false;toast('جاري الاتصال بالقطعة...')}else S.obdSim=true};
+
+/* ---------- دقة العرض والأداء ---------- */
+const getFx=()=>sget('fx','high'),getRes=()=>(REAL&&S.nat&&S.nat.res)?S.nat.res:sget('res',100);
+function applyFx(){const c=document.documentElement.classList;c.remove('fx-low','fx-mid');const f=getFx();if(f==='low')c.add('fx-low');else if(f==='mid')c.add('fx-mid')}
+applyFx();
+A.fxset=v=>{sset('fx',v);applyFx()};
+A.resset=v=>{v=Math.max(50,Math.min(100,Math.round(+v/5)*5));sset('res',v);if(REAL){nat('setRes',v);if(S.nat)S.nat.res=v}else toast('معاينة: الدقة الحقيقية تتغير داخل التطبيق')};
+A.resstep=d=>A.resset(getRes()+(+d));
+A.preset=k=>{const p={low:[60,'low'],mid:[80,'mid'],high:[100,'high']}[k];A.fxset(p[1]);A.resset(p[0]);toast('تم تطبيق: '+({low:'ضعيف',mid:'متوسط',high:'قوي'})[k])};
+A.perf=()=>{toast('جاري قياس أداء الجهاز... لا تلمس الشاشة');const el=document.createElement('div');el.style.cssText='position:fixed;left:0;top:0;width:60px;height:60px;background:#38bdf8;z-index:1;will-change:transform;opacity:.01';document.body.appendChild(el);let n=0,t0=0;
+ const step=t=>{if(!t0)t0=t;n++;el.style.transform=`translateX(${(n*7)%300}px) rotate(${n*9}deg)`;let j=0;for(let i=0;i<20000;i++)j+=Math.sqrt(i);if(t-t0<1800)requestAnimationFrame(step);else{el.remove();const fps=n/((t-t0)/1000),k=fps>=50?'high':fps>=30?'mid':'low';sset('perfk',k);toast(`سرعة جهازك ≈ ${Math.round(fps)} إطار/ث`);render()}};requestAnimationFrame(step);return 'skip'};
+const PNAME={low:'ضعيف',mid:'متوسط',high:'قوي'};
+function resBlock(){const r=getRes(),fx=getFx(),cur=(r===60&&fx==='low')?'low':(r===80&&fx==='mid')?'mid':(r===100&&fx==='high')?'high':'',pk=sget('perfk','');
+ const dpr=window.devicePixelRatio||1;
+ return `<div class="sec2">دقة العرض والأداء</div>`+
+ set('إعدادات جاهزة','حسب قوة التابلت',seg('preset',[['low','ضعيف'],['mid','متوسط'],['high','قوي']],cur))+
+ `<div class="pn" style="background:var(--soft);text-align:center;flex:none"><small class="dim">دقة رسم الواجهة</small><div style="font-size:54px;font-weight:800;line-height:1.1">${r}%</div><div class="row" style="justify-content:center;gap:10px"><button class="btn out" data-act="resstep:-10"><bdi dir="ltr">−10</bdi></button><button class="btn out" data-act="resstep:-5"><bdi dir="ltr">−5</bdi></button><button class="btn out" data-act="resstep:5"><bdi dir="ltr">+5</bdi></button><button class="btn out" data-act="resstep:10"><bdi dir="ltr">+10</bdi></button></div><div class="dim" style="font-size:12px;margin-top:6px">أقل = أسرع على الجهاز الضعيف (الصورة أنعم). 100% = الدقة الكاملة.</div></div>`+
+ set('التأثيرات','الشفافية والظلال والحركة',seg('fxset',[['low','خفيفة'],['mid','متوسطة'],['high','كاملة']],fx))+
+ `<div class="row" style="flex-wrap:wrap;gap:10px">${btn('⚡ قيس أداء جهازي','perf','out')}${pk?`<button class="chip on" data-act="preset:${pk}">اقتراح: ${PNAME[pk]} — طبّقه</button>`:''}</div>`+
+ kvr('دقة شاشة الجهاز',`${Math.round(screen.width*dpr)}×${Math.round(screen.height*dpr)}`)+kvr('مساحة العرض الحالية',`${Math.round(innerWidth)}×${Math.round(innerHeight)} (×${dpr.toFixed(2)})`)+
+ `<div class="dim" style="font-size:12px;line-height:1.8">دقة شاشة الجهاز نفسها يحددها النظام وما يغيّرها تطبيق. هنا نتحكم بدقة رسم التطبيق وتأثيراته، وتنحفظ على جهازك.</div>`}
+V.res=()=>pg('دقة العرض والأداء','قوي التابلت؟ زد. ضعيف؟ نقص',resBlock().replace('<div class="sec2">دقة العرض والأداء</div>',''));
+const _cs=V.chk_screen;V.chk_screen=()=>{const h=_cs();const m=h.match(/<div class="kv"><span>دقة الشاشة<\/span>[\s\S]*?<\/div>/);return m?h.replace(m[0],m[0]+resBlock()):h.replace(/<\/section>\s*$/,resBlock()+'</section>')};
+
+/* ---------- ترتيب الواجهة ---------- */
+(function(){const ids=sget('dockord',[]);if(ids.length)DOCK.sort((a,b)=>{const x=ids.indexOf(a[0]),y=ids.indexOf(b[0]);return (x<0?99:x)-(y<0?99:y)})})();
+function hlAll(){return sget('hl',{per:false,m:{}})}
+function getHL(){const a=hlAll(),k=a.per?(S.themeId||'_'):'_';return Object.assign({mir:false,pf:false,cw:'n'},(a.m||{})[k]||{})}
+function setHL(p){const a=hlAll();a.m=a.m||{};const k=a.per?(S.themeId||'_'):'_';a.m[k]=Object.assign(getHL(),p);sset('hl',a)}
+A.hlmir=v=>setHL({mir:v==='1'});A.hlpf=v=>setHL({pf:v==='1'});A.hlcw=v=>setHL({cw:v});
+A.hlper=()=>{const a=hlAll();a.per=!a.per;sset('hl',a)};
+A.hlreset=()=>{sset('hl',{per:hlAll().per,m:{}});sset('topord',[]);toast('رجّعت ترتيب الرئيسية والشريط الأصلي')};
+A.dreset=()=>{sset('dockord',[]);const o=['home','apps','maps','music','phone','assist','radar','car','more'];DOCK.sort((a,b)=>o.indexOf(a[0])-o.indexOf(b[0]));toast('رجّعت ترتيب الدوك الأصلي')};
+A.dmove=a=>{const [i,s]=a.split(':').map(Number),j=i+s;if(j<0||j>=DOCK.length)return 'skip';const t=DOCK[i];DOCK[i]=DOCK[j];DOCK[j]=t;sset('dockord',DOCK.map(d=>d[0]));keepScroll(render);return 'skip'};
+A.tmove=a=>{const [i,s]=a.split(':').map(Number),l=topOrder(),j=i+s;if(j<0||j>=l.length)return 'skip';const t=l[i];l[i]=l[j];l[j]=t;sset('topord',l);keepScroll(render);return 'skip'};
+const _h6=V.home;
+V.home=()=>{let h=_h6();const hl=getHL();
+ if(!S.layout||S.layout==='classic'){const cw={s:'0.9fr 1fr',n:'',w:'1.7fr 1fr'}[hl.cw]||'';
+  h=h.replace('<div class="grid2">',`<div class="grid2${hl.mir?' mir':''}"${cw?` style="grid-template-columns:${cw}"`:''}>`);
+  if(hl.pf)h=h.replace(/<div class="col">(\s*<section class="pn col" style="flex:1">)/,'<div class="col rev">$1')}
+ else if(hl.mir&&S.layout!=='hud')h=h.replace('<div style="display:grid;','<div class="mir" style="display:grid;');
+ return h};
+function homePreview(){const hl=getHL(),t={acc:S.accent||'#38bdf8',panel:S.panelRgb||'16,28,56',cardOp:S.cardOp||78,gauge:S.gauge||'classic',layout:S.layout||'classic',rad:S.rad||22,dockR:S.dockR||26,fg:S.fg};
+ thumb.hl=hl;thumb.flip=!!hl.mir&&t.layout!=='hud';const s=thumb(t);thumb.hl=null;thumb.flip=false;return s}
+const PN={prayer:'الصلاة',obdpg:'القطعة',btdev:'البلوتوث'};
+V.arrange=()=>{const hl=getHL(),a=hlAll(),dock=DOCK.map((d,i)=>`<div class="dv" style="flex-direction:column;width:112px"><i class="ic" style="background:${d[3]}">${ic(d[2],'#fff',2)}</i><b style="font-size:13px">${d[1]}</b><div class="mv"><button data-act="dmove:${i}:-1" aria-label="لليمين">→</button><button data-act="dmove:${i}:1" aria-label="لليسار">←</button></div></div>`).join('');
+ const top=topOrder().map((k,i)=>`<div class="dv" style="flex-direction:column;width:112px"><b style="font-size:14px">${PN[k]}</b><div class="mv"><button data-act="tmove:${i}:-1" aria-label="لليمين">→</button><button data-act="tmove:${i}:1" aria-label="لليسار">←</button></div></div>`).join('');
+ return pg('ترتيب الواجهة','حرّك الكروت والأزرار زي ما تبي، وكل شي ينحفظ',
+ `<div class="sec2">معاينة الرئيسية</div><div class="pn" style="padding:10px;background:var(--soft);flex:none"><div style="width:460px;max-width:100%;margin:auto">${homePreview()}</div></div>`+
+ `<div class="sec2">كروت الرئيسية</div>`+
+ set('اتجاه الكروت','يمين ↔ يسار',seg('hlmir',[['0','عادي'],['1','معكوس']],hl.mir?'1':'0'))+
+ ((!S.layout||S.layout==='classic')?set('الخريطة والموسيقى','أيهم فوق',seg('hlpf',[['0','الخريطة فوق'],['1','الموسيقى فوق']],hl.pf?'1':'0'))+set('عرض كرت السيارة','العداد والسيارة',seg('hlcw',[['s','ضيق'],['n','عادي'],['w','عريض']],hl.cw)):'<div class="dim" style="font-size:12px">خيارات الخريطة والموسيقى وعرض الكرت تظهر مع الشكل «كلاسيك». التخطيطات الثانية تدعم عكس الاتجاه.</div>')+
+ set('ترتيب خاص لكل ثيم','كل ثيم يحفظ ترتيبه',`<button class="chip ${a.per?'on':''}" data-act="hlper">${a.per?'مفعّل':'متوقف'}</button>`)+
+ `<div class="sec2">أزرار الدوك (تحت) — اضغط مطوّل على أي زر بالدوك لفتح هذي الصفحة</div><div class="row" style="flex-wrap:wrap;gap:8px">${dock}</div>${btn('رجّع ترتيب الدوك','dreset','out')}`+
+ `<div class="sec2">أزرار الشريط (فوق)</div><div class="row" style="flex-wrap:wrap;gap:8px">${top}</div>`+
+ btn('رجّع الرئيسية والشريط للأصل','hlreset','out')+btn('اذهب للرئيسية وشوف النتيجة','gopage:home'))};
+(function(){const dk=document.getElementById('dock');if(!dk)return;let tm=0;A._lp=0;
+ dk.addEventListener('pointerdown',e=>{if(!e.target.closest('.app'))return;clearTimeout(tm);tm=setTimeout(()=>{tm=0;A._lp=Date.now();go('arrange')},800)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>dk.addEventListener(ev,()=>{clearTimeout(tm)}));
+ dk.addEventListener('click',e=>{if(Date.now()-A._lp<900){e.stopPropagation();e.preventDefault()}},true)})();
+
+HUB.splice(1,0,['الاتصال والشاشة',[['btdev','بلوتوث الأجهزة','bt','#3b82f6'],['obdpg','قطعة OBD','pulse','#14b8a6'],['res','دقة العرض والأداء','gauge','#f43f5e'],['arrange','ترتيب الواجهة','apps','#8b5cf6']]]);
 
 /* ================= الإقلاع ================= */
 applyWelcome();

@@ -11,9 +11,21 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import java.util.concurrent.ConcurrentHashMap
 
 object Bt {
     private val PROFILES = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET)
+
+    // 11 = A2DP_SINK ، 16 = HEADSET_CLIENT (مخفيان؛ يشتغلان فقط على الأجهزة اللي تدعمهما)
+    private val ALL_PROFILES = listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, 11, 16)
+    private val snap = ConcurrentHashMap<Int, List<BluetoothDevice>>()
+    @Volatile private var lastAll = 0L
+
+    fun hasScanPerm(ctx: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= 31)
+            ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+        else
+            ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     fun adapter(ctx: Context): BluetoothAdapter? =
         (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
@@ -75,6 +87,61 @@ object Bt {
                 } catch (_: Exception) { }
             }
         }
+    }
+
+    /** يحدّث قائمة كل الأجهزة المتصلة (أكثر من جهاز بنفس الوقت) */
+    @SuppressLint("MissingPermission")
+    fun refreshAll(ctx: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastAll < 1500) return
+        lastAll = now
+        val ad = adapter(ctx)
+        if (ad == null || !hasPerm(ctx) || !ad.isEnabled) {
+            snap.clear()
+            Store.btConn = emptyMap()
+            return
+        }
+        for (p in ALL_PROFILES) {
+            withProxy(ctx, p) { proxy ->
+                snap[p] = proxy.connectedDevices.toList()
+                val m = HashMap<String, String>()
+                for (l in snap.values) for (d in l) m[d.address] = nameOf(d)
+                Store.btConn = m
+            }
+        }
+    }
+
+    /** اتصال بجهاز واحد (الصوت + المكالمات) بدون المساس بباقي الأجهزة المتصلة */
+    @SuppressLint("MissingPermission")
+    fun connectDev(ctx: Context, dev: BluetoothDevice) {
+        val ad = adapter(ctx) ?: return
+        if (!ad.isEnabled) { try { @Suppress("DEPRECATION") ad.enable() } catch (_: Exception) { } }
+        try { ad.cancelDiscovery() } catch (_: Exception) { }
+        for (p in ALL_PROFILES) {
+            withProxy(ctx, p) { proxy ->
+                try {
+                    proxy.javaClass.getMethod("connect", BluetoothDevice::class.java).invoke(proxy, dev)
+                } catch (_: Exception) { }
+            }
+        }
+        Handler(Looper.getMainLooper()).postDelayed({ lastAll = 0L; refreshAll(ctx) }, 2500)
+    }
+
+    /** فصل جهاز واحد فقط */
+    @SuppressLint("MissingPermission")
+    fun disconnectDev(ctx: Context, addr: String) {
+        for (p in ALL_PROFILES) {
+            withProxy(ctx, p) { proxy ->
+                for (d in proxy.connectedDevices) {
+                    if (d.address == addr) {
+                        try {
+                            proxy.javaClass.getMethod("disconnect", BluetoothDevice::class.java).invoke(proxy, d)
+                        } catch (_: Exception) { }
+                    }
+                }
+            }
+        }
+        Handler(Looper.getMainLooper()).postDelayed({ lastAll = 0L; refreshAll(ctx) }, 1800)
     }
 
     /** قطع الاتصال */

@@ -28,4 +28,11 @@ object Store {
     @Volatile var pids: Map<String, Double> = emptyMap()
     @Volatile var supported: List<Int> = emptyList()
     @Volatile var supScanned: Boolean = false
+
+    /** هل السيارة (ECU) ترد؟ وهل أوقف المستخدم القطعة يدوياً؟ */
+    @Volatile var obdEcu: Boolean = false
+    @Volatile var obdManualOff: Boolean = false
+
+    /** الأجهزة المتصلة حالياً عبر أي بروفايل (العنوان ← الاسم) */
+    @Volatile var btConn: Map<String, String> = emptyMap()
 }

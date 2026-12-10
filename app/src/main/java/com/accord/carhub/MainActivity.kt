@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
+import android.widget.FrameLayout
 import android.webkit.ValueCallback
 import android.os.Build
 import android.os.Bundle
@@ -31,11 +32,34 @@ class MainActivity : Activity() {
     lateinit var web: WebView
     private var speechTarget: String = "ai"
     private var fileCb: ValueCallback<Array<Uri>>? = null
+    private lateinit var root: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
     private val btTick = object : Runnable {
         override fun run() {
             try { Bt.refresh(this@MainActivity) } catch (_: Exception) { }
             handler.postDelayed(this, 3000)
+        }
+    }
+
+    /** دقة العرض الحقيقية: الشاشة ترسم بنسبة من دقتها الأصلية ثم تُكبَّر (للتابلت الضعيف) */
+    fun applyRes(pct: Int) {
+        val q = pct.coerceIn(50, 100) / 100f
+        runOnUiThread {
+            try {
+                val w = root.width
+                val h = root.height
+                if (q >= 0.999f) {
+                    web.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                    web.scaleX = 1f
+                    web.scaleY = 1f
+                } else if (w > 0 && h > 0) {
+                    web.layoutParams = FrameLayout.LayoutParams((w * q).toInt(), (h * q).toInt())
+                    web.pivotX = 0f
+                    web.pivotY = 0f
+                    web.scaleX = 1f / q
+                    web.scaleY = 1f / q
+                }
+            } catch (_: Exception) { }
         }
     }
 
@@ -123,7 +147,13 @@ class MainActivity : Activity() {
 
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#050B19"))
-        setContentView(web)
+        root = FrameLayout(this)
+        root.setBackgroundColor(Color.parseColor("#050B19"))
+        root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, orr, ob ->
+            if (r - l != orr - ol || b - t != ob - ot) applyRes(Prefs(this).resPct)
+        }
 
         val s = web.settings
         s.javaScriptEnabled = true
@@ -168,6 +198,7 @@ class MainActivity : Activity() {
         }
         web.addJavascriptInterface(Bridge(this), "Android")
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        applyRes(Prefs(this).resPct)
 
         startCarService()
         requestPerms()

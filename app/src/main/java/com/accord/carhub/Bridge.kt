@@ -33,6 +33,9 @@ class Bridge(private val act: MainActivity) {
         o.put("obdAddr", prefs.obdAddr)
         o.put("obdName", prefs.obdName)
         o.put("obdStatus", Store.obdStatus)
+        o.put("ecu", Store.obdEcu)
+        o.put("res", prefs.resPct)
+        o.put("obdOff", Store.obdManualOff)
         o.put(
             "obd", JSONObject()
                 .put("live", d.live).put("speed", d.speed).put("rpm", d.rpm)
@@ -86,8 +89,21 @@ class Bridge(private val act: MainActivity) {
         val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
         prefs.obdAddr = dev.address
         prefs.obdName = Bt.nameOf(dev)
+        BtScan.stop(ctx)
         Thread { Obd.restart(ctx) }.start()
     }
+
+    // بحث واقتران واتصال متعدد من داخل التطبيق
+    @JavascriptInterface fun btScan(): Boolean = BtScan.start(ctx)
+    @JavascriptInterface fun btStopScan() { BtScan.stop(ctx) }
+    @JavascriptInterface fun btNearby(): String = BtScan.json(ctx)
+    @JavascriptInterface fun btPair(addr: String): Boolean = BtScan.pair(ctx, addr)
+    @JavascriptInterface fun btUnpair(addr: String) { BtScan.unpair(ctx, addr) }
+    @JavascriptInterface fun btLink(addr: String) { BtScan.link(ctx, addr) }
+    @JavascriptInterface fun btUnlink(addr: String) { BtScan.unlink(ctx, addr) }
+    @JavascriptInterface fun setRes(p: Int) { prefs.resPct = p.coerceIn(50, 100); act.applyRes(prefs.resPct) }
+    @JavascriptInterface fun obdStop() { Obd.stop() }
+    @JavascriptInterface fun obdStart() { Thread { Obd.restart(ctx) }.start() }
 
     @JavascriptInterface fun obdScan() { Obd.wantScan = true }
     @JavascriptInterface fun obdClear() { Obd.wantClear = true }
