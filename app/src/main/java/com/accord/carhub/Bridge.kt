@@ -39,6 +39,11 @@ class Bridge(private val act: MainActivity) {
                 .put("coolant", d.coolant).put("volts", d.volts).put("fuel", d.fuel)
                 .put("load", d.load).put("throttle", d.throttle).put("maf", d.maf)
         )
+        o.put("sup", JSONArray(Store.supported))
+        o.put("supScanned", Store.supScanned)
+        val pj = JSONObject()
+        for ((k, v) in Store.pids) pj.put(k, v)
+        o.put("pids", pj)
         val f = Store.faultCodes
         if (f != null) o.put("faults", JSONArray(f)) else o.put("faults", JSONObject.NULL)
         o.put("media", Media.info(ctx))

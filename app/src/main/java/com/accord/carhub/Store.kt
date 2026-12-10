@@ -23,4 +23,9 @@ object Store {
     @Volatile var manualDisconnect: Boolean = false
 
     @Volatile var faultCodes: List<String>? = null
+
+    /** قراءات إضافية من القطعة (حسب ما تدعمه السيارة) وقائمة الحساسات المدعومة */
+    @Volatile var pids: Map<String, Double> = emptyMap()
+    @Volatile var supported: List<Int> = emptyList()
+    @Volatile var supScanned: Boolean = false
 }

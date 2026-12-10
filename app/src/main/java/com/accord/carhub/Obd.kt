@@ -30,6 +30,27 @@ object Obd {
         start(ctx)
     }
 
+    private class Ex(val pid: Int, val key: String, val dec: (List<Int>) -> Double?)
+
+    private val EXTRA: List<Ex> = listOf(
+        Ex(0x01, "dtcCount") { b -> (b[0] and 0x7F).toDouble() },
+        Ex(0x01, "milOn") { b -> if ((b[0] and 0x80) != 0) 1.0 else 0.0 },
+        Ex(0x06, "stft") { b -> (b[0] - 128) * 100.0 / 128.0 },
+        Ex(0x07, "ltft") { b -> (b[0] - 128) * 100.0 / 128.0 },
+        Ex(0x0A, "fuelP") { b -> b[0] * 3.0 },
+        Ex(0x0B, "map") { b -> b[0].toDouble() },
+        Ex(0x0E, "timing") { b -> b[0] / 2.0 - 64.0 },
+        Ex(0x0F, "iat") { b -> b[0] - 40.0 },
+        Ex(0x1F, "runtime") { b -> if (b.size >= 2) (b[0] * 256 + b[1]).toDouble() else null },
+        Ex(0x21, "milDist") { b -> if (b.size >= 2) (b[0] * 256 + b[1]).toDouble() else null },
+        Ex(0x31, "clrDist") { b -> if (b.size >= 2) (b[0] * 256 + b[1]).toDouble() else null },
+        Ex(0x33, "baro") { b -> b[0].toDouble() },
+        Ex(0x42, "ctrlV") { b -> if (b.size >= 2) (b[0] * 256 + b[1]) / 1000.0 else null },
+        Ex(0x46, "ambient") { b -> b[0] - 40.0 },
+        Ex(0x5C, "oil") { b -> b[0] - 40.0 },
+        Ex(0x5E, "fuelRate") { b -> if (b.size >= 2) (b[0] * 256 + b[1]) / 20.0 else null }
+    )
+
     private fun bytes(resp: String, prefix: String): List<Int>? {
         val s = resp.replace(" ", "").replace("\n", "").uppercase()
         val i = s.indexOf(prefix)
@@ -87,6 +108,24 @@ object Obd {
                 cmd("ATZ"); cmd("ATE0"); cmd("ATL0"); cmd("ATS0"); cmd("ATH0"); cmd("ATSP0")
                 Store.obdStatus = "متصل"
 
+                // اكتشاف الحساسات التي تدعمها السيارة فعلاً
+                val sup = mutableSetOf<Int>()
+                var base = 0
+                while (base <= 0x60) {
+                    val hx = base.toString(16).uppercase().padStart(2, '0')
+                    val bs = bytes(cmd("01" + hx), "41" + hx)
+                    if (bs == null || bs.size < 4) break
+                    for (i in 0 until 32) {
+                        if (((bs[i / 8] shr (7 - i % 8)) and 1) == 1) sup.add(base + i + 1)
+                    }
+                    if (!sup.contains(base + 0x20)) break
+                    base += 0x20
+                }
+                Store.supported = sup.toList().sorted()
+                Store.supScanned = true
+                val pm = HashMap<String, Double>()
+                var xi = 0
+
                 var n = 0
                 while (running) {
                     var d = Store.obd
@@ -102,6 +141,23 @@ object Obd {
                         bytes(cmd("012F"), "412F")?.getOrNull(0)?.let { d = d.copy(fuel = it * 100 / 255) }
                         Regex("([0-9]+\\.?[0-9]*)\\s*V", RegexOption.IGNORE_CASE).find(cmd("ATRV"))
                             ?.groupValues?.get(1)?.toDoubleOrNull()?.let { d = d.copy(volts = it) }
+                    }
+                    // قراءة حساس إضافي واحد في كل دورة (للحفاظ على السرعة)
+                    if (Store.supScanned) {
+                        val list = EXTRA.filter { sup.contains(it.pid) }
+                        if (list.isNotEmpty()) {
+                            val e = list[xi % list.size]
+                            xi++
+                            val hx = e.pid.toString(16).uppercase().padStart(2, '0')
+                            val bs = bytes(cmd("01" + hx), "41" + hx)
+                            if (bs != null && bs.isNotEmpty()) {
+                                val v = e.dec(bs)
+                                if (v != null) {
+                                    pm[e.key] = v
+                                    Store.pids = HashMap(pm)
+                                }
+                            }
+                        }
                     }
                     n++
                     Store.obd = d.copy(live = true)
@@ -120,6 +176,7 @@ object Obd {
             } catch (e: Exception) {
                 Store.obd = Store.obd.copy(live = false)
                 Store.obdStatus = "غير متصل"
+                Store.supScanned = false
                 if (running) {
                     try { Thread.sleep(5000) } catch (_: Exception) { }
                 }
