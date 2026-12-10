@@ -223,6 +223,9 @@ input[type=date]{color-scheme:dark}
 .gbox.neon .arcw{filter:drop-shadow(0 0 8px var(--cyan))}
 .thc{width:100%;height:150px;border-radius:18px;border:3px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:15px}
 .thc.sel{border-color:#fff}
+.strip{display:flex;gap:10px;align-items:center;overflow:hidden;max-width:900px;transition:max-width .35s,opacity .25s}.strip.h{max-width:0;opacity:0;pointer-events:none}
+#fsx{position:absolute;inset:0;z-index:65;display:none}#fsx.on{display:block}
+.chip.back{height:42px;font-size:15px;padding:0 16px}
 .thp{display:flex;align-items:center;gap:8px;border:2px solid;border-radius:14px;padding:8px 14px}.thp i{width:30px;height:8px;border-radius:4px}
 </style>
 
@@ -984,7 +987,7 @@ addEventListener('resize',fit);
 /* ================= سقطرى: ميزات جديدة ================= */
 const XD={carName:'هوندا أكورد 2011',welcomeTitle:'سقطرى',welcomeText:'',wallTarget:'card',bgWall:'',bgOp:42,slideMode:'auto',slideFix:0,slideSec:6,
  mapStyle:'osm',autoMic:true,unit:'kmh',accent:'#38bdf8',fg:'#eef3ff',cardOp:78,glass:false,frame:true,bw:1,fs:100,isz:100,dockOn:true,fav:null,
- limAlert:true,lim:{coolant:105,volts:11.8,rpm:6500,fuel:10},ttab:'style',panelRgb:'16,28,56',stageBg:'',gauge:'classic',themeId:'',btApp:''};
+ limAlert:true,lim:{coolant:105,volts:11.8,rpm:6500,fuel:10},ttab:'style',panelRgb:'16,28,56',stageBg:'',gauge:'classic',themeId:'',btApp:'',stripHide:false,gmax:240,layout:'classic',extApps:[]};
 const EXTK=Object.keys(XD);
 Object.assign(S,XD,store.get('ext',{}));
 S.lim=Object.assign({},XD.lim,S.lim||{});
@@ -1332,11 +1335,11 @@ V.home=()=>{let h=_homeG();const g=S.gauge||'classic',G=GAUGES[g];
  const re=/<div class="arcw" data-arc="speed:240:#38bdf8:84:13:0?\.6">[\s\S]*?<\/svg><\/div>/;
  if(g==='bar')h=h.replace(re,'<div class="sbar"><i data-sbar></i></div>');
  else if(g==='digital')h=h.replace(re,'');
- else h=h.replace(re,arcw('speed',240,S.accent,G[1],G[2],.6));
+ else h=h.replace(re,arcw('speed',S.gmax,S.accent,G[1],G[2],.6));
  if(g==='neon')h=h.replace('<div class="gbox">','<div class="gbox neon">');
  if(g==='digital')h=h.replace('class="spd"','class="spd" style="font-size:110px"');
  return h};
-const _rb=refreshBinds;refreshBinds=function(){_rb();const d=D();document.querySelectorAll('[data-sbar]').forEach(e=>e.style.width=Math.min(100,(d.speed||0)/240*100)+'%')};
+const _rb=refreshBinds;refreshBinds=function(){_rb();const d=D();document.querySelectorAll('[data-sbar]').forEach(e=>e.style.width=Math.min(100,(d.speed||0)/S.gmax*100)+'%')};
 A.gstyle=v=>{S.gauge=v;saveX()};
 
 /* ---------- الثيمات ---------- */
@@ -1354,13 +1357,24 @@ const TH=[
  ['steel','رمادي معدني','#9fb3c8','16,18,22','28,32,38',80,0,'tunnel','digital'],
  ['ice','ثلجي','#7dd3fc','14,28,44','20,36,56',74,1,'snow','thin'],
  ['bridge','جسر الفجر','#fbbf77','14,22,48','22,32,60',76,0,'bridge','classic'],
- ['desert','صحراء ذهبية','#e0a458','30,22,10','44,32,16',76,0,'dunes','bold']
-].map(a=>({id:a[0],n:a[1],acc:a[2],stage:stageOf(a[3],a[2]),panel:a[4],cardOp:a[5],glass:!!a[6],road:a[7],gauge:a[8]}));
+ ['desert','صحراء ذهبية','#e0a458','30,22,10','44,32,16',76,0,'dunes','bold'],
+ ['wideoasis','واحة واسعة','#34e3c0','10,40,40','12,34,38',72,1,'oasis','classic','wide',240],
+ ['widebridge','جسر واسع','#fbbf77','14,22,48','22,32,60',72,1,'bridge','thin','wide',260],
+ ['wideice','ثلج واسع','#7dd3fc','14,28,44','20,36,56',70,1,'snow','neon','wide',200],
+ ['wideneon','نيون واسع','#a78bfa','18,10,40','26,16,52',70,1,'tunnel','neon','wide',240],
+ ['widesport','رياضي واسع','#f43f5e','30,8,12','38,12,16',74,0,'canyon','bold','wide',320],
+ ['widegold','ذهبي واسع','#f5b840','24,18,8','32,26,12',74,1,'dunes2','bold','wide',260],
+ ['drive1','سائق AMOLED','#e5e7eb','0,0,0','8,8,10',70,0,'','digital','drive',240],
+ ['drive2','سائق أحمر','#f43f5e','30,8,12','38,12,16',78,0,'canyon','neon','drive',320],
+ ['drive3','سائق أخضر','#4ade80','10,30,18','14,38,24',78,0,'asir','bar','drive',180],
+ ['drive4','سائق أزرق','#38bdf8','10,24,52','16,28,56',78,0,'','classic','drive',200],
+ ['drive5','سائق ذهبي','#f5b840','24,18,8','32,26,12',78,0,'dunes2','thin','drive',280]
+].map(a=>({id:a[0],n:a[1],acc:a[2],stage:stageOf(a[3],a[2]),panel:a[4],cardOp:a[5],glass:!!a[6],road:a[7],gauge:a[8],layout:a[9]||'classic',gmax:a[10]||240}));
 const myTh=()=>store.get('mythemes',[]);
-function applyThemeObj(t){S.accent=t.acc;S.fg=t.fg||'#eef3ff';S.cardOp=t.cardOp;S.glass=!!t.glass;S.panelRgb=t.panel;S.stageBg=t.stage;S.gauge=t.gauge||'classic';S.themeId=t.id;
+function applyThemeObj(t){S.accent=t.acc;S.fg=t.fg||'#eef3ff';S.cardOp=t.cardOp;S.glass=!!t.glass;S.panelRgb=t.panel;S.stageBg=t.stage;S.gauge=t.gauge||'classic';S.layout=t.layout||'classic';S.gmax=t.gmax||240;S.themeId=t.id;
  if(t.road){S.bgWall=t.road;S.fullBg=true}else S.fullBg=false;if(t.bw)S.bw=t.bw;save();saveX()}
 A.th=id=>{const t=TH.find(x=>x.id===id)||myTh().find(x=>x.id===id);if(t){applyThemeObj(t);toast('تم تطبيق ثيم «'+t.n+'»')}};
-A.saveth=()=>{askText('اسم الثيم الجديد','','مثال: ثيمي الخاص',n=>{if(!n)return;const l=myTh();l.push({id:'my'+Date.now(),n,acc:S.accent,fg:S.fg,cardOp:S.cardOp,glass:S.glass,panel:S.panelRgb,stage:S.stageBg,gauge:S.gauge,road:S.fullBg?S.bgWall:'',bw:S.bw});putList('mythemes',l);S.themeId=l[l.length-1].id;saveX();render();toast('تم حفظ الثيم ✓')});return 'skip'};
+A.saveth=()=>{askText('اسم الثيم الجديد','','مثال: ثيمي الخاص',n=>{if(!n)return;const l=myTh();l.push({id:'my'+Date.now(),n,acc:S.accent,fg:S.fg,cardOp:S.cardOp,glass:S.glass,panel:S.panelRgb,stage:S.stageBg,gauge:S.gauge,layout:S.layout,gmax:S.gmax,road:S.fullBg?S.bgWall:'',bw:S.bw});putList('mythemes',l);S.themeId=l[l.length-1].id;saveX();render();toast('تم حفظ الثيم ✓')});return 'skip'};
 A.delth=id=>{putList('mythemes',myTh().filter(x=>x.id!==id))};
 const thCard=(t,mine)=>`<div class="wpw"><button class="thc ${S.themeId===t.id?'sel':''}" style="background:${t.stage||'#0a1530'}" data-act="th:${t.id}"><span class="thp" style="background:rgba(${t.panel||'16,28,56'},.9);border-color:${t.acc}"><span style="width:46px;height:46px;display:block">${arc(.62,t.acc,84,16,2)}</span><i style="background:${t.acc}"></i></span><b>${S.themeId===t.id?'✓ ':''}${esc(t.n)}</b></button>${mine?`<button class="x" data-act="delth:${t.id}" aria-label="حذف">✕</button>`:''}</div>`;
 V.themes=()=>`<section class="pn col scroll" style="height:100%">${hd('الثيمات',`${TH.length+myTh().length} ثيم • اضغط لتطبيقه فوراً`,`<span class="row"><button class="chip on" data-act="saveth">＋ احفظ مظهري الحالي كثيم</button><button class="chip" data-go="theme">ألوان وأحجام</button></span>`)}
@@ -1384,6 +1398,132 @@ A.pickbtapp=()=>{askText('اسم التطبيق (جزء من الاسم)','','م
  if(!l.length){toast('ما لقيت تطبيق بهذا الاسم');return}
  dlgList('اختر التطبيق','',l.map(a=>({t:a.n,fn:()=>{S.btApp=a.p;saveX();render();toast('تم الربط ✓')}})))});return 'skip'};
 A.clrbtapp=()=>{S.btApp='';saveX()};
+
+/* ================= النسخة 3: رجوع، شريط قابل للإخفاء، فحوصات وأدوات، تخطيطات ================= */
+S.hist=[];
+const kvr=(l,v,c)=>`<div class="kv"><span>${l}</span><b style="font-size:16px;direction:rtl" class="${c||''}">${v}</b></div>`;
+const pg=(t,s,body,extra)=>`<section class="pn col scroll" style="height:100%">${hd(t,s,extra||'')}${body}</section>`;
+const btn=(t,act,cls)=>`<button class="btn ${cls||''}" data-act="${act}">${t}</button>`;
+
+/* ---------- رجوع ---------- */
+const _go3=go;go=function(r){if(r!==S.route&&!A._back){S.hist.push(S.route);if(S.hist.length>25)S.hist.shift()}_go3(r)};
+A.back=()=>{if(dlgEl.classList.contains('on')){dlgClose();return 'skip'}if(fsx.classList.contains('on')){fsxClose();return 'skip'}
+ const r=S.hist.pop();if(!r&&S.route==='home'){toast('أنت في الرئيسية');return 'skip'}
+ A._back=true;go(r||'home');A._back=false;return 'skip'};
+A.strip=()=>{S.stripHide=!S.stripHide;saveX()};
+const _rt=renderTop;
+renderTop=function(){_rt();const t=$('#top');if(!t)return;
+ const pills=[...t.querySelectorAll('button.pill')];
+ if(pills.length){const st=document.createElement('div');st.className='strip'+(S.stripHide?' h':'');pills[0].before(st);pills.forEach(p=>st.appendChild(p));
+  const ar=document.createElement('button');ar.className='iconbtn';ar.dataset.act='strip';ar.setAttribute('aria-label','إظهار أو إخفاء الشريط');ar.textContent=S.stripHide?'‹':'›';ar.style.fontSize='24px';st.before(ar)}
+ const b=document.createElement('button');b.className='chip back';b.dataset.act='back';b.textContent='رجوع ›';b.style.opacity=(S.route==='home'&&!S.hist.length)?.45:1;t.prepend(b)};
+
+/* ---------- نافذة ملء الشاشة (فحص الشاشة واللمس) ---------- */
+const fsx=document.createElement('div');fsx.id='fsx';$('#stage').appendChild(fsx);
+function fsxClose(){fsx.classList.remove('on');fsx.innerHTML='';fsx.onclick=null;fsx.style.background=''}
+fsx.addEventListener('click',e=>{if(e.target.closest('[data-x]'))fsxClose()});
+
+/* ---------- فحوصات حقيقية ---------- */
+const CK={};
+async function phoneChk(){const o={};
+ try{if(navigator.getBattery){const b=await navigator.getBattery();o.bat=Math.round(b.level*100)+'% '+(b.charging?'(يشحن)':'(لا يشحن)')}}catch(e){}
+ o.mem=navigator.deviceMemory?navigator.deviceMemory+' GB تقريباً':'غير متاح';o.cpu=(navigator.hardwareConcurrency||'غير متاح')+' أنوية';
+ try{const e=await navigator.storage.estimate();o.sto=`${(e.usage/1048576).toFixed(0)} MB مستخدمة من ${(e.quota/1073741824).toFixed(1)} GB متاحة للتطبيق`}catch(e){o.sto='غير متاح'}
+ o.scr=`${screen.width}×${screen.height} • كثافة ${devicePixelRatio}x`;CK.phone=o;if(S.route==='chk_phone')render()}
+V.chk_phone=()=>{const o=CK.phone||{};if(!CK.phone)phoneChk();
+ return pg('فحص الجهاز','البطارية والذاكرة والمعالج والشاشة',
+ kvr('البطارية',o.bat||'جاري الفحص...')+kvr('الذاكرة',o.mem||'...')+kvr('المعالج',o.cpu||'...')+kvr('التخزين',o.sto||'...')+kvr('الشاشة',o.scr||'...')+kvr('النظام','Android WebView')+btn('إعادة الفحص','rechk:phone','out'))};
+async function netChk(){const o={st:navigator.onLine?'متصل':'غير متصل'};const c=navigator.connection;if(c)o.cn=`${c.effectiveType} • تنزيل ${c.downlink} Mbps • تأخير ${c.rtt} ms`;
+ try{const t=performance.now();const r=await fetch('https://tile.openstreetmap.org/0/0/0.png?'+Date.now(),{cache:'no-store'});const b=await r.arrayBuffer();const dt=(performance.now()-t)/1000;o.lat=Math.round(dt*1000)+' ms';o.sp=(b.byteLength*8/dt/1e6).toFixed(2)+' Mbps (تقدير من ملف صغير)'}catch(e){o.lat='فشل الوصول للإنترنت'}
+ CK.net=o;if(S.route==='chk_net')render()}
+V.chk_net=()=>{const o=CK.net||{};if(!CK.net)netChk();
+ return pg('فحص الإنترنت','الاتصال والتأخير والسرعة',kvr('الحالة',o.st||'...',o.st==='متصل'?'ok2':'bad')+kvr('نوع الشبكة',o.cn||'غير متاح')+kvr('زمن الاستجابة',o.lat||'جاري القياس...')+kvr('السرعة',o.sp||'...')+btn('إعادة الفحص','rechk:net','out')+btn('إعدادات الواي فاي','sys:wifi','out'))};
+function gpsChk(){CK.gps={wait:1};navigator.geolocation.getCurrentPosition(p=>{const c=p.coords;CK.gps={la:c.latitude.toFixed(5),lo:c.longitude.toFixed(5),ac:Math.round(c.accuracy),al:c.altitude==null?'--':Math.round(c.altitude)+' م',sp:c.speed==null?'--':Math.round(c.speed*3.6)+' كم/س',hd:c.heading==null?'--':Math.round(c.heading)+'°'};if(S.route==='chk_gps')render()},e=>{CK.gps={err:'ما فيه إشارة GPS. فعّل الموقع واطلع لمكان مفتوح.'};if(S.route==='chk_gps')render()},{enableHighAccuracy:true,timeout:15000})}
+V.chk_gps=()=>{const o=CK.gps;if(!o)gpsChk();const g=o||{wait:1};
+ return pg('فحص GPS','الموقع والدقة والسرعة',g.wait?kvr('الحالة','جاري البحث عن الإشارة...'):g.err?kvr('الحالة',g.err,'bad'):kvr('الإحداثيات',`${g.la} , ${g.lo}`)+kvr('الدقة','± '+g.ac+' م',g.ac<=20?'ok2':'bad')+kvr('الارتفاع',g.al)+kvr('السرعة',g.sp)+kvr('الاتجاه',g.hd)+btn('إعادة الفحص','rechk:gps','out')+btn('إعدادات الموقع','sys:location','out'))};
+V.chk_bt=()=>{let devs=[];if(REAL){try{devs=JSON.parse(nat('btDevices')||'[]')}catch(e){}}const bn=btName();
+ return pg('فحص البلوتوث','الأجهزة المقترنة والاتصال',kvr('الجوال',bn?esc(bn):'غير متصل',bn?'ok2':'bad')+kvr('قطعة OBD',obdLive()?'متصلة':(S.nat&&S.nat.obdName?esc(S.nat.obdName)+' (غير متصلة)':'غير محددة'),obdLive()?'ok2':'bad')+kvr('أجهزة مقترنة',REAL?devs.length:'—')+devs.map(d=>kvr(esc(d.n),d.c?'متصل':'مقترن',d.c?'ok2':'')).join('')+btn('صفحة البلوتوث','gopage:bt','out')+btn('إعدادات البلوتوث','sys:bt','out'))};
+function beep(pan){try{const ac=new (window.AudioContext||window.webkitAudioContext)(),o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;o.frequency.value=660;g.gain.value=.3;o.connect(g);if(p){p.pan.value=pan;g.connect(p);p.connect(ac.destination)}else g.connect(ac.destination);o.start();setTimeout(()=>{o.stop();ac.close()},800)}catch(e){toast('تعذّر تشغيل النغمة')}}
+V.chk_sound=()=>pg('فحص الصوت والمايك','تأكد إن السماعات والمايك شغالين',
+ `<div class="row">${btn('🔈 سماعة اليسار','beep:-1','out grow')}${btn('🔉 الاثنين','beep:0','out grow')}${btn('🔊 سماعة اليمين','beep:1','out grow')}</div>`+
+ btn('🗣 اختبار الصوت (يقرأ جملة)','testvoice','out')+btn('🎤 اختبار المايك (قل أي كلمة)','mictest','out')+(CK.mic?kvr('سمعت',esc(CK.mic),'ok2'):'')+
+ `<div class="row">🔊<input type="range" min="0" max="100" value="${S.vol}" id="vol" aria-label="الصوت"></div>`);
+V.chk_obd=()=>{const live=obdLive();if(!live)return pg('فحص حساسات السيارة','يحتاج قطعة OBD مربوطة',`<div class="dim" style="line-height:2;padding:10px">القطعة غير متصلة، فما فيه قراءات حقيقية نعرضها.<br>اربط القطعة من صفحة البلوتوث ثم ارجع هنا.</div>`+btn('ربط القطعة','gopage:bt'));
+ const d=D(),row=(l,k,u,bad,warn)=>{const v=d[k];const st=v==null?['--','']:bad(v)?['خطر','bad']:warn&&warn(v)?['انتبه','bad']:['سليم','ok2'];return `<div class="kv"><span>${l}</span><span><b style="font-size:20px">${v==null?'--':(k==='volts'?v.toFixed(1):Math.round(v))}</b><em>${u}</em> <b class="${st[1]}" style="font-size:14px">${st[0]}</b></span></div>`};
+ return pg('فحص حساسات السيارة','قراءات حية من OBD وحكم على كل حساس',row('حرارة المحرك','coolant','°C',v=>v>S.lim.coolant,v=>v>100)+row('جهد البطارية','volts','V',v=>v<S.lim.volts,v=>v<12.2)+row('دورات المحرك','rpm','RPM',v=>v>S.lim.rpm)+row('حمل المحرك','load','%',v=>v>95,v=>v>85)+row('الخانق','throttle','%',v=>false)+row('الوقود','fuel','%',v=>v<S.lim.fuel,v=>v<20)+row('السرعة','speed','كم/س',v=>false)+btn('فحص الأعطال','gopage:faults','out'))};
+function fsxOpen(html,bg){fsx.innerHTML=html;fsx.style.background=bg||'';fsx.classList.add('on')}
+A.scrtest=()=>{const c=['#ff0000','#00ff00','#0000ff','#ffffff','#000000'];let i=0;fsxOpen('<div style="position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:15px;color:#888;mix-blend-mode:difference">اضغط للون التالي • اضغط مطولاً للخروج</div>',c[0]);
+ let t;fsx.onpointerdown=()=>{t=setTimeout(()=>{t=null;fsxClose()},900)};fsx.onpointerup=()=>{if(t){clearTimeout(t);i=(i+1)%c.length;fsx.style.background=c[i]}};return 'skip'};
+A.touchtest=()=>{fsxOpen('<canvas id="tc" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="tn" style="position:absolute;top:12px;right:16px;font-size:20px">اللمسات: 0</div><button class="btn red" data-x style="position:absolute;top:10px;left:16px;width:140px">إغلاق</button>','#0a1224');
+ const cv=$('#tc'),r=cv.getBoundingClientRect(),k=fit.k||1;cv.width=1280;cv.height=720;const x=cv.getContext('2d');x.lineWidth=6;x.lineCap='round';const last={};const col=['#38bdf8','#f43f5e','#34d399','#f5b840','#a78bfa'];
+ const pt=e=>{const rr=cv.getBoundingClientRect();return[(e.clientX-rr.left)/rr.width*1280,(e.clientY-rr.top)/rr.height*720]};
+ cv.onpointerdown=e=>{last[e.pointerId]=pt(e)};cv.onpointermove=e=>{const l=last[e.pointerId];if(!l)return;const p=pt(e);x.strokeStyle=col[e.pointerId%5];x.beginPath();x.moveTo(l[0],l[1]);x.lineTo(p[0],p[1]);x.stroke();last[e.pointerId]=p;$('#tn').textContent='اللمسات المتزامنة: '+Object.keys(last).length};
+ cv.onpointerup=cv.onpointercancel=e=>{delete last[e.pointerId]};return 'skip'};
+V.chk_screen=()=>pg('فحص الشاشة واللمس','ابحث عن بكسلات ميتة أو منطقة لمس ما تستجيب',btn('🎨 فحص ألوان الشاشة','scrtest','out')+btn('👆 فحص اللمس (ارسم بأصابعك)','touchtest','out')+kvr('دقة الشاشة',`${screen.width}×${screen.height}`)+`<div class="row"><span class="grow">السطوع</span><input type="range" min="10" max="100" value="${S.bright}" id="bright" aria-label="السطوع"></div>`);
+A.beep=v=>{beep(+v);return 'skip'};A.mictest=()=>{if(REAL)nat('listenFor','mictest');else toast('المايك يشتغل في التطبيق الحقيقي');return 'skip'};
+A.rechk=v=>{CK[v]=null;if(v==='phone')phoneChk();if(v==='net')netChk();if(v==='gps')gpsChk();render();return 'skip'};
+A.gopage=v=>{go(v);return 'skip'};
+
+/* ---------- حساسات الجوال: بوصلة وميزان ---------- */
+let hdg=null,tilt=[0,0];
+addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null){hdg=(360-e.alpha)%360;const n=$('#cmp');if(n){n.style.transform=`rotate(${-hdg}deg)`;const d=$('#cmpd');if(d)d.textContent=Math.round(hdg)+'° '+dirName(hdg)}}},true);
+addEventListener('deviceorientation',e=>{if(hdg==null&&e.webkitCompassHeading!=null){hdg=e.webkitCompassHeading}},true);
+addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!a)return;tilt=[a.x||0,a.y||0];const b=$('#bub');if(b){b.style.left=(50+Math.max(-45,Math.min(45,tilt[0]*9)))+'%';b.style.top=(50-Math.max(-45,Math.min(45,tilt[1]*9)))+'%';const t=$('#lvl');if(t)t.textContent=`ميلان: ${(Math.atan2(tilt[0],9.8)*57.3).toFixed(1)}° يمين/يسار • ${(Math.atan2(tilt[1],9.8)*57.3).toFixed(1)}° أمام/خلف`}});
+const dirName=h=>['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'][Math.round(h/45)%8];
+V.compass=()=>{const q=qibla();return pg('البوصلة والقبلة','تعتمد على حساس الجوال؛ لو ما تحرّكت جرّب تحرك الجهاز على شكل 8',
+ `<div style="display:flex;justify-content:center"><div id="cmp" style="width:260px;height:260px;border-radius:50%;border:4px solid var(--cyan);position:relative;transform:rotate(${-(hdg||0)}deg);transition:transform .15s"><b style="position:absolute;top:6px;left:50%;transform:translateX(-50%);color:var(--red)">N</b><b style="position:absolute;bottom:6px;left:50%;transform:translateX(-50%)">S</b><b style="position:absolute;right:10px;top:50%;transform:translateY(-50%)">E</b><b style="position:absolute;left:10px;top:50%;transform:translateY(-50%)">W</b><div style="position:absolute;left:50%;top:50%;width:4px;height:100px;background:var(--red);transform-origin:50% 0;transform:translateX(-50%) rotate(180deg)"></div><div style="position:absolute;left:50%;top:50%;width:6px;height:90px;background:var(--gold);transform-origin:50% 100%;transform:translate(-50%,-100%) rotate(${q}deg)"></div></div></div>`+
+ `<div style="text-align:center"><div id="cmpd" style="font-size:30px;font-weight:700;direction:ltr">${hdg==null?'--':Math.round(hdg)+'° '+dirName(hdg)}</div><div class="dim">السهم الذهبي = اتجاه القبلة (${q}° من الشمال)</div></div>`)};
+V.level=()=>pg('ميزان الماء','ضع الجهاز على سطح مستوٍ',`<div style="display:flex;justify-content:center"><div style="width:240px;height:240px;border-radius:50%;border:4px solid var(--cyan);position:relative"><div style="position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border:2px solid var(--dim);border-radius:50%"></div><div id="bub" style="position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:var(--green);transition:left .1s,top .1s"></div></div></div><div id="lvl" style="text-align:center" class="dim">حرّك الجهاز...</div>`);
+
+/* ---------- أدوات ---------- */
+V.fuelcalc=()=>pg('حاسبة الوقود','احسب استهلاك سيارتك وتكلفة الكيلومتر',
+ `<div class="row"><span class="grow">اللترات المعبّأة</span><input class="txt" id="fc_l" type="number" step="any" style="width:150px" aria-label="لترات"></div><div class="row"><span class="grow">سعر اللتر</span><input class="txt" id="fc_p" type="number" step="any" value="2.8" style="width:150px" aria-label="السعر"></div><div class="row"><span class="grow">المسافة المقطوعة (كم)</span><input class="txt" id="fc_k" type="number" step="any" style="width:150px" aria-label="المسافة"></div><div class="kv"><span>الاستهلاك</span><b id="fc_r1">--</b></div><div class="kv"><span>التكلفة الكلية</span><b id="fc_r2">--</b></div><div class="kv"><span>تكلفة الكيلومتر</span><b id="fc_r3">--</b></div>`);
+function fcCalc(){const l=+($('#fc_l')||{}).value,p=+($('#fc_p')||{}).value,k=+($('#fc_k')||{}).value;const s=(id,t)=>{const e=$(id);if(e)e.textContent=t};s('#fc_r1',l>0&&k>0?(l/k*100).toFixed(1)+' لتر/100 كم':'--');s('#fc_r2',l>0&&p>0?(l*p).toFixed(2):'--');s('#fc_r3',l>0&&p>0&&k>0?(l*p/k).toFixed(3):'--')}
+const sw0={t:0,run:false,t0:0,laps:[]};let swT=null;
+const swFmt=ms=>{const s=ms/1000;return `${String(Math.floor(s/60)).padStart(2,'0')}:${(s%60).toFixed(1).padStart(4,'0')}`};
+V.stopw=()=>pg('ساعة إيقاف','',`<div style="text-align:center;font-size:72px;font-weight:800;direction:ltr" id="swt">${swFmt(sw0.run?sw0.t+Date.now()-sw0.t0:sw0.t)}</div><div class="row">${btn(sw0.run?'إيقاف':'ابدأ','swgo',sw0.run?'red grow':'grn grow')}${btn('لفّة','swlap','out grow')}${btn('تصفير','swreset','out grow')}</div>`+sw0.laps.map((l,i)=>kvr('لفّة '+(sw0.laps.length-i),swFmt(l))).join(''));
+A.swgo=()=>{if(sw0.run){sw0.t+=Date.now()-sw0.t0;sw0.run=false}else{sw0.t0=Date.now();sw0.run=true}};A.swlap=()=>{if(sw0.run||sw0.t)sw0.laps.unshift(sw0.run?sw0.t+Date.now()-sw0.t0:sw0.t)};A.swreset=()=>{sw0.run=false;sw0.t=0;sw0.laps=[]};
+V.notes=()=>pg('ملاحظات السيارة','تنحفظ تلقائياً',`<textarea id="nt" class="txt" style="height:420px;padding:14px;line-height:1.8;resize:none" placeholder="اكتب ملاحظاتك: مواعيد، أرقام ورش، قطع غيار..." aria-label="ملاحظات">${esc(store.get('notes',''))}</textarea>`);
+V.emerg=()=>{const g=S.gps;return pg('الطوارئ','أرقام الإمارات. اضغط للاتصال',`<div class="row" style="flex-wrap:wrap">${[['الشرطة','999'],['الإسعاف','998'],['الإطفاء','997'],['الطوارئ الموحد','112']].map(x=>`<button class="btn red grow" style="height:76px;font-size:20px" data-act="call:${x[1]}">${x[0]}<br>${x[1]}</button>`).join('')}</div>`+kvr('موقعك الحالي (اقرأه للمركز)',g?`${g.lat.toFixed(5)} , ${g.lon.toFixed(5)}`:'ما فيه إشارة GPS',g?'ok2':'bad')+`<div class="dim" style="font-size:12px">الأرقام للإمارات. إذا كنت بدولة ثانية اتصل بأرقام بلدك.</div>`)};
+V.extapps=()=>{const all=appList(),L=(S.extApps||[]).map(p=>all.find(a=>a.p===p)).filter(Boolean);
+ const sug=all.filter(a=>/blue|بلوتوث|bluetooth|file|ملفات/i.test(a.n+a.p)&&!(S.extApps||[]).includes(a.p)).slice(0,6);
+ return pg('تطبيقات خارجية','أزرار سريعة لأي تطبيق (بلوتوث، استقبال ملفات...)',
+ `<div class="tiles" style="grid-template-columns:repeat(3,1fr)">${L.map(a=>`<div class="tile app2" role="button" tabindex="0" data-act="app:${esc(a.p)}"><span class="ico"><i>${esc(a.n[0])}</i><img data-pkg="${esc(a.p)}" ${S.icons[a.p]?`src="data:image/png;base64,${S.icons[a.p]}"`:''} alt=""></span><span class="nm">${esc(a.n)}</span><button class="star" data-act="extdel:${esc(a.p)}" aria-label="إزالة">✕</button></div>`).join('')||'<div class="dim" style="grid-column:1/-1;padding:10px">ما أضفت تطبيقات بعد</div>'}</div>`+btn('＋ إضافة تطبيق (ابحث بالاسم)','extadd')+(sug.length?`<div class="sec2">اقتراحات من جهازك</div><div class="row" style="flex-wrap:wrap">${sug.map(a=>`<button class="chip" data-act="extput:${esc(a.p)}">＋ ${esc(a.n)}</button>`).join('')}</div>`:''))};
+A.extadd=()=>{askText('اسم التطبيق (جزء من الاسم)','','مثال: بلوتوث',q=>{const l=appList().filter(a=>!q||a.n.includes(q)).slice(0,8);if(!l.length){toast('ما لقيت تطبيق بهذا الاسم');return}dlgList('اختر التطبيق','',l.map(a=>({t:a.n,fn:()=>{A.extput(a.p);render()}})))});return 'skip'};
+A.extput=p=>{S.extApps=S.extApps||[];if(!S.extApps.includes(p))S.extApps.push(p);saveX();toast('تمت الإضافة ✓')};A.extdel=p=>{S.extApps=(S.extApps||[]).filter(x=>x!==p);saveX()};
+const _iconsLoad=iconsLoad;iconsLoad=function(){if(S.route==='extapps'||S.route==='apps'){if(!REAL)return;const imgs=[...document.querySelectorAll('img[data-pkg]:not([src])')];let i=0;(function nx(){if(i>=imgs.length)return;const im=imgs[i++],p=im.dataset.pkg;if(!S.icons[p]){const b=nat('appIcon',p);if(b)S.icons[p]=b}if(S.icons[p])im.src='data:image/png;base64,'+S.icons[p];setTimeout(nx,8)})()}};
+
+/* ---------- المزيد: مجموعات جديدة ---------- */
+HUB.push(['الفحوصات',[['chk_phone','فحص الجهاز','check','#34d399'],['chk_net','فحص الإنترنت','wifi','#38bdf8'],['chk_gps','فحص GPS','pin','#f43f5e'],['chk_bt','فحص البلوتوث','bt','#3b82f6'],['chk_sound','فحص الصوت والمايك','vol','#a78bfa'],['chk_obd','فحص حساسات السيارة','pulse','#fb923c'],['chk_screen','فحص الشاشة واللمس','sun','#f5b840']]],
+ ['أدوات',[['compass','البوصلة والقبلة','compass','#14b8a6'],['level','ميزان الماء','gauge','#8b5cf6'],['fuelcalc','حاسبة الوقود','fuel','#f5b840'],['stopw','ساعة إيقاف','timer','#ec4899'],['notes','ملاحظات','list','#64748b'],['emerg','الطوارئ','warn','#ef4444'],['extapps','تطبيقات خارجية','apps','#3b82f6']]]);
+
+/* ---------- تخطيطات الرئيسية (ثيمات تقلب الشكل) ---------- */
+function gaugeBox(){const g=S.gauge,G=GAUGES[g]||GAUGES.classic,d=D();let a='';if(g==='bar')a='<div class="sbar"><i data-sbar></i></div>';else if(g!=='digital')a=arcw('speed',S.gmax,S.accent,G[1],G[2],.6);
+ return `<div class="gbox ${g==='neon'?'neon':''}" style="min-height:0">${a}<div class="gc"><span class="spd" data-bind="speed" ${g==='digital'?'style="font-size:110px"':''}>${fv(d.speed)}</span><small>${S.unit==='mph'?'MPH':'KM/H'}</small><div class="lim" data-lim style="margin-top:8px">${S.limit}</div></div></div>`}
+function playerBar(){const m=curMedia();return `<section class="pn mini" id="minicard" ${slideBg()?`style="background:${slideBg().replace(/"/g,'&quot;')}"`:''}><div class="art" style="${bg('linear-gradient(135deg,#ec4899,#8b5cf6)')};overflow:hidden">${REAL&&S.art&&S.src==='phone'?`<img src="data:image/jpeg;base64,${S.art}" style="width:100%;height:100%;object-fit:cover" alt="">`:ic('music')}</div><div class="t"><b>${m.has?esc(m.title)||'—':'لا يوجد تشغيل'}</b><span class="dim" style="font-size:13px">${m.has?esc(m.artist):'شغّل من جوالك أو افتح الموسيقى'}</span><div class="prog"><i style="width:${m.dur?m.pos/m.dur*100:0}%" data-prog></i></div></div><div class="ctl"><button data-act="mprev" aria-label="السابق">⏮</button><button class="pp" data-act="mtoggle" aria-label="تشغيل">${m.playing?'⏸':'▶'}</button><button data-act="mnext" aria-label="التالي">⏭</button></div></section>`}
+function homeWide(){const c=clockParts(),p=prayerState();
+ return `<div class="col" style="gap:12px"><div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:12px;flex:1;min-height:0">
+ <section class="pn col" style="justify-content:space-between"><div style="text-align:center"><div class="clock" style="justify-content:center"><b data-clock style="font-size:58px">${c.t}</b><span>${c.ap}</span></div><div class="dim">${dateStr()}</div><div class="dim" style="font-size:12px">${hijri()}</div></div>
+  <div class="col" style="gap:8px;flex:none;height:auto"><div class="kv"><span>رحلة اليوم</span><b><span data-bind="trip">${S.trip.toFixed(1)}</span><em>كم</em></b></div><div class="kv"><span>أعلى سرعة</span><b><span data-bind="tripmax">${fv(S.tripMax)}</span><em>${S.unit==='mph'?'ميل/س':'كم/س'}</em></b></div></div>
+  <button class="search" data-go="maps" style="text-align:right"><span class="go">${ic('search','#fff',2.4)}</span><span class="grow">إلى أين؟</span></button></section>
+ <section class="pn col" style="padding:10px;background:linear-gradient(rgba(5,11,25,.35),rgba(5,11,25,.6)),url(${IMG.car}) center/cover"><div class="dim" style="text-align:center;font-weight:700;color:#fff">${esc(S.carName)}</div>${gaugeBox()}</section>
+ <section class="pn col" style="gap:6px"><div class="hd"><h2 style="font-size:20px">أوقات الصلاة</h2></div><div class="dim" style="font-size:13px">القادمة: <b style="color:var(--cyan)">${p.next}</b> بعد ${left(p.mins)}</div>${p.list.map(([n,h])=>`<div class="prow ${n===p.next?'n':''}" style="height:40px;font-size:16px"><span>${n}</span><span>${fmtH(h)}</span></div>`).join('')}</section></div>${playerBar()}</div>`}
+function homeDrive(){const c=clockParts(),d=D(),p=prayerState();
+ return `<div style="display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:12px;height:100%">
+ <section class="pn col" style="justify-content:space-between"><div style="text-align:center"><div class="clock" style="justify-content:center"><b data-clock style="font-size:50px">${c.t}</b><span>${c.ap}</span></div></div>${stat('رحلة اليوم','nav','#8b5cf6','trip','كم',S.trip.toFixed(1))}${stat('أعلى سرعة','gauge','#38bdf8','tripmax',S.unit==='mph'?'ميل/س':'كم/س',fv(S.tripMax))}${stat('الوقود','fuel','#f5b840','fuel','%',fv(d.fuel))}</section>
+ <section class="pn col" style="padding:10px">${gaugeBox()}<div class="row" style="justify-content:center"><button class="chip" data-go="maps">الخرائط</button><button class="chip" data-go="music">الموسيقى</button><button class="chip" data-go="phone">الاتصال</button></div></section>
+ <section class="pn col" style="justify-content:space-between">${stat('حرارة المحرك','pulse','#fb923c','coolant','°C',fv(d.coolant))}${stat('بطارية 12 فولت','bolt','#34d399','volts','V',d.volts==null?'--':d.volts.toFixed(1))}${stat('دورات المحرك','gauge','#f43f5e','rpm','RPM',fv(d.rpm))}<div class="st"><small>${ic('mosque','#f5b840',2)}${p.next}</small><b style="font-size:22px">${fmtH(p.nextH)}</b></div></section></div>`}
+const _homeL=V.home;V.home=()=>S.layout==='wide'?homeWide():S.layout==='drive'?homeDrive():_homeL();
+setInterval(()=>{const c=clockParts(),e=$('[data-clock]');if(e&&e.textContent!==c.t)e.textContent=c.t;if(S.route==='chk_obd'||S.route==='chk_sound')render();if(S.route==='stopw'){const t=$('#swt');if(t)t.textContent=swFmt(sw0.run?sw0.t+Date.now()-sw0.t0:sw0.t)}},500);
+
+/* ---------- العداد: المدى والتخطيط (داخل صفحة الثيم) ---------- */
+const _thm=V.theme;
+V.theme=()=>{let h=_thm();if(S.ttab==='gauge')h=h.replace('<div class="scroll col" style="gap:10px;flex:1">',`<div class="scroll col" style="gap:10px;flex:1">${set('أقصى سرعة في العداد','',seg('gmax',[[120,'120'],[180,'180'],[240,'240'],[320,'320']],S.gmax))}${set('تخطيط الشاشة الرئيسية','الكلاسيك هو الأصلي',seg('layout',[['classic','كلاسيك'],['wide','واسع'],['drive','سائق']],S.layout))}`);return h};
+A.gmax=v=>{S.gmax=+v;saveX()};A.layout=v=>{S.layout=v;saveX()};
+
+/* ---------- مستمعات ---------- */
+document.addEventListener('input',e=>{const id=e.target.id||'';if(id.startsWith('fc_'))fcCalc();if(id==='nt')store.set('notes',e.target.value)});
+const _on3=window.onNative;window.onNative=(t,v,tg)=>{if(t==='speech'&&tg==='mictest'){CK.mic=v;render();return}_on3(t,v,tg)};
 
 saveX.sync();
 
