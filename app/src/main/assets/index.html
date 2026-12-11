@@ -847,7 +847,7 @@ V.settings=()=>{
  </section>`};
 
 /* ================= الإطار العام ================= */
-const DOCK=[['home','الرئيسية','home','#3b82f6'],['apps','التطبيقات','apps','#64748b'],['maps','الخرائط','map','#3b82f6'],['music','الموسيقى','music','#ec4899'],['phone','الاتصال','phone','#22c55e'],['assist','المساعد','spark','#8b5cf6'],['radar','الرادارات','cam','#f97316'],['car','حالة السيارة','pulse','#14b8a6'],['more','المزيد','grid','#64748b']];
+const DOCK=[['home','الرئيسية','home','#3b82f6'],['apps','التطبيقات','apps','#64748b'],['prayer','الصلاة','mosque','#f5b840'],['maps','الخرائط','map','#3b82f6'],['music','الموسيقى','music','#ec4899'],['phone','الاتصال','phone','#22c55e'],['assist','المساعد','spark','#8b5cf6'],['radar','الرادارات','cam','#f97316'],['car','حالة السيارة','pulse','#14b8a6'],['more','المزيد','grid','#64748b']];
 const dockOn=r=>DOCK.some(d=>d[0]===r)?r:'more';
 function renderDock(){$('#dock').innerHTML=DOCK.map(d=>`<button class="app ${dockOn(S.route)===d[0]?'on':''}" data-go="${d[0]}"><i style="background:${d[3]}">${ic(d[2],'#fff',2)}</i>${d[1]}</button>`).join('')}
 function renderTop(){
@@ -1668,7 +1668,7 @@ function thumb(t){const pr=`rgba(${t.panel||'16,28,56'},${Math.min(1,(t.cardOp||
  return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg">${thumb.flip?`<g transform="translate(160,0) scale(-1,1)">${b}</g>`:b}${dock}</svg>`}
 const thCard2=(t,mine)=>`<div class="wpw"><button class="tc ${S.themeId===t.id?'sel':''}" style="background:${t.stage||'#0a1530'}" data-act="th:${t.id}">${t.road?`<span class="rd" style="background:${roadBgCached(t.road).replace(/"/g,'&quot;')}"></span>`:''}${thumb(t)}<b>${S.themeId===t.id?'✓ ':''}${esc(t.n)}</b></button>${mine?`<button class="x" data-act="delth:${t.id}" aria-label="حذف">✕</button>`:''}</div>`;
 V.themes=()=>{const g={};TH.forEach(t=>(g[t.grp||'أخرى']=g[t.grp||'أخرى']||[]).push(t));const my=myTh();
- const order=['رياضية وسوبر','فاخرة','كلاسيكية','واسعة وسائق','الأصلية'];
+ const order=['تصاميم خرافية ✦','رياضية وسوبر','فاخرة','كلاسيكية','واسعة وسائق','الأصلية'];
  return `<section class="pn col scroll" style="height:100%">${hd('الثيمات',`${TH.length+my.length} ثيم • كل كرت يعرض الشكل الحقيقي للتيم`,`<span class="row"><button class="chip on" data-act="saveth">＋ احفظ مظهري الحالي كثيم</button><button class="chip" data-go="theme">ألوان وأحجام</button></span>`)}
  <div class="tcg">${order.filter(k=>g[k]).map(k=>`<div class="gt">${k}</div>${g[k].map(t=>thCard2(t)).join('')}`).join('')}${my.length?`<div class="gt">ثيماتي</div>${my.map(t=>thCard2(t,true)).join('')}`:''}</div></section>`};
 
@@ -1759,10 +1759,11 @@ V.vcmd=()=>pg('الأوامر الصوتية','قول وين تبي تروح و�
 
 HUB.splice(1,0,['القيادة',[['rec','تسجيل الرحلات','route','#8b5cf6'],['score','تقييم القيادة','gauge','#34d399'],['hud','شاشة HUD','sun','#38bdf8'],['spal','تنبيه السرعة','bell','#f43f5e'],['maint2','تذكيرات الصيانة','check','#f5b840'],['docs','مواعيد الوثائق','list','#fb923c'],['autoth','الثيم التلقائي','moon','#818cf8'],['vcmd','أوامر صوتية','mic','#ec4899']]]);
 
+
 /* ================= v5: رجوع ثابت + بلوتوث داخلي + الدقة + الترتيب ================= */
 (function(){const st=document.createElement('style');st.textContent=`
 #backfab{position:absolute;top:14px;right:20px;z-index:30;height:40px}
-#top{padding:0 140px 0 20px!important}
+#top{padding:0 var(--bk,96px) 0 20px!important}
 .mir{direction:ltr}.mir>*{direction:rtl}
 .rev{flex-direction:column-reverse!important}
 .fx-mid *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -1788,6 +1789,7 @@ function wrapStrip(){const t=document.getElementById('top');if(!t||t.querySelect
  const ar=document.createElement('button');ar.className='iconbtn';ar.dataset.act='strip';ar.setAttribute('aria-label','إظهار أو إخفاء الشريط');ar.textContent=S.stripHide?'‹':'›';ar.style.fontSize='24px';st.before(ar)}
 function fixBack(){const st=document.getElementById('stage');if(!st)return;let b=document.getElementById('backfab');
  if(!b){b=document.createElement('button');b.id='backfab';b.className='chip back';b.dataset.act='back';b.textContent='رجوع ›';b.setAttribute('aria-label','رجوع');st.appendChild(b)}
+ const w=b.offsetWidth;if(w>0)st.style.setProperty('--bk',(20+w+8)+'px');
  b.style.opacity=(S.route==='home'&&!(S.hist&&S.hist.length))?.45:1;
  const to=topOrder();document.querySelectorAll('#top .strip>.pill').forEach(p=>{const i=to.indexOf(p.dataset.go);p.style.order=i<0?9:i})}
 setInterval(()=>{try{wrapStrip();fixBack()}catch(e){}},1200);
@@ -1858,14 +1860,14 @@ V.res=()=>pg('دقة العرض والأداء','قوي التابلت؟ زد. �
 const _cs=V.chk_screen;V.chk_screen=()=>{const h=_cs();const m=h.match(/<div class="kv"><span>دقة الشاشة<\/span>[\s\S]*?<\/div>/);return m?h.replace(m[0],m[0]+resBlock()):h.replace(/<\/section>\s*$/,resBlock()+'</section>')};
 
 /* ---------- ترتيب الواجهة ---------- */
-(function(){const ids=sget('dockord',[]);if(ids.length)DOCK.sort((a,b)=>{const x=ids.indexOf(a[0]),y=ids.indexOf(b[0]);return (x<0?99:x)-(y<0?99:y)})})();
+(function(){const ids=sget('dockord',[]);if(ids.length&&!ids.includes('prayer')){const i=ids.indexOf('apps');ids.splice(i<0?ids.length:i+1,0,'prayer')}if(ids.length)DOCK.sort((a,b)=>{const x=ids.indexOf(a[0]),y=ids.indexOf(b[0]);return (x<0?99:x)-(y<0?99:y)})})();
 function hlAll(){return sget('hl',{per:false,m:{}})}
 function getHL(){const a=hlAll(),k=a.per?(S.themeId||'_'):'_';return Object.assign({mir:false,pf:false,cw:'n'},(a.m||{})[k]||{})}
 function setHL(p){const a=hlAll();a.m=a.m||{};const k=a.per?(S.themeId||'_'):'_';a.m[k]=Object.assign(getHL(),p);sset('hl',a)}
 A.hlmir=v=>setHL({mir:v==='1'});A.hlpf=v=>setHL({pf:v==='1'});A.hlcw=v=>setHL({cw:v});
 A.hlper=()=>{const a=hlAll();a.per=!a.per;sset('hl',a)};
 A.hlreset=()=>{sset('hl',{per:hlAll().per,m:{}});sset('topord',[]);toast('رجّعت ترتيب الرئيسية والشريط الأصلي')};
-A.dreset=()=>{sset('dockord',[]);const o=['home','apps','maps','music','phone','assist','radar','car','more'];DOCK.sort((a,b)=>o.indexOf(a[0])-o.indexOf(b[0]));toast('رجّعت ترتيب الدوك الأصلي')};
+A.dreset=()=>{sset('dockord',[]);const o=['home','apps','prayer','maps','music','phone','assist','radar','car','more'];DOCK.sort((a,b)=>o.indexOf(a[0])-o.indexOf(b[0]));toast('رجّعت ترتيب الدوك الأصلي')};
 A.dmove=a=>{const [i,s]=a.split(':').map(Number),j=i+s;if(j<0||j>=DOCK.length)return 'skip';const t=DOCK[i];DOCK[i]=DOCK[j];DOCK[j]=t;sset('dockord',DOCK.map(d=>d[0]));keepScroll(render);return 'skip'};
 A.tmove=a=>{const [i,s]=a.split(':').map(Number),l=topOrder(),j=i+s;if(j<0||j>=l.length)return 'skip';const t=l[i];l[i]=l[j];l[j]=t;sset('topord',l);keepScroll(render);return 'skip'};
 const _h6=V.home;
@@ -1886,15 +1888,457 @@ V.arrange=()=>{const hl=getHL(),a=hlAll(),dock=DOCK.map((d,i)=>`<div class="dv" 
  set('اتجاه الكروت','يمين ↔ يسار',seg('hlmir',[['0','عادي'],['1','معكوس']],hl.mir?'1':'0'))+
  ((!S.layout||S.layout==='classic')?set('الخريطة والموسيقى','أيهم فوق',seg('hlpf',[['0','الخريطة فوق'],['1','الموسيقى فوق']],hl.pf?'1':'0'))+set('عرض كرت السيارة','العداد والسيارة',seg('hlcw',[['s','ضيق'],['n','عادي'],['w','عريض']],hl.cw)):'<div class="dim" style="font-size:12px">خيارات الخريطة والموسيقى وعرض الكرت تظهر مع الشكل «كلاسيك». التخطيطات الثانية تدعم عكس الاتجاه.</div>')+
  set('ترتيب خاص لكل ثيم','كل ثيم يحفظ ترتيبه',`<button class="chip ${a.per?'on':''}" data-act="hlper">${a.per?'مفعّل':'متوقف'}</button>`)+
- `<div class="sec2">أزرار الدوك (تحت) — اضغط مطوّل على أي زر بالدوك لفتح هذي الصفحة</div><div class="row" style="flex-wrap:wrap;gap:8px">${dock}</div>${btn('رجّع ترتيب الدوك','dreset','out')}`+
+ `<div class="sec2">أزرار الدوك (تحت) — اضغط مطوّل على أي زر بالدوك أو أي كرت بالرئيسية للتعديل المباشر مثل الآيفون</div><div class="row" style="flex-wrap:wrap;gap:8px">${dock}</div>${btn('رجّع ترتيب الدوك','dreset','out')}`+
  `<div class="sec2">أزرار الشريط (فوق)</div><div class="row" style="flex-wrap:wrap;gap:8px">${top}</div>`+
  btn('رجّع الرئيسية والشريط للأصل','hlreset','out')+btn('اذهب للرئيسية وشوف النتيجة','gopage:home'))};
 (function(){const dk=document.getElementById('dock');if(!dk)return;let tm=0;A._lp=0;
- dk.addEventListener('pointerdown',e=>{if(!e.target.closest('.app'))return;clearTimeout(tm);tm=setTimeout(()=>{tm=0;A._lp=Date.now();go('arrange')},800)});
+ dk.addEventListener('pointerdown',e=>{if(!e.target.closest('.app'))return;clearTimeout(tm);tm=setTimeout(()=>{tm=0;A._lp=Date.now();edEnter()},650)});
  ['pointerup','pointercancel','pointerleave'].forEach(ev=>dk.addEventListener(ev,()=>{clearTimeout(tm)}));
  dk.addEventListener('click',e=>{if(Date.now()-A._lp<900){e.stopPropagation();e.preventDefault()}},true)})();
 
 HUB.splice(1,0,['الاتصال والشاشة',[['btdev','بلوتوث الأجهزة','bt','#3b82f6'],['obdpg','قطعة OBD','pulse','#14b8a6'],['res','دقة العرض والأداء','gauge','#f43f5e'],['arrange','ترتيب الواجهة','apps','#8b5cf6']]]);
+
+/* ================= v6: قوس الشريط + وضع التعديل مثل الآيفون ================= */
+(function(){const st=document.createElement('style');st.textContent=`
+#top .sp{display:flex;justify-content:center;align-items:center;min-width:0;overflow:hidden}
+.cap7{padding:5px 20px;border-radius:999px;border:1.5px solid var(--cyan);background:var(--soft);font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:calc(16px*var(--ts,1));line-height:1.35}
+@keyframes wig{0%{transform:rotate(-1.6deg) translate(0,0)}100%{transform:rotate(1.6deg) translate(.6px,-.6px)}}
+.editing #dock .app{animation:wig .26s ease-in-out infinite alternate;touch-action:none;cursor:grab}
+.editing #dock .app:nth-child(2n){animation-delay:-.13s;animation-direction:alternate-reverse}
+.editing .ed-card{animation:wig .3s ease-in-out infinite alternate;touch-action:none;position:relative;outline:2px dashed var(--cyan);outline-offset:-3px;cursor:grab}
+.editing .ed-card:nth-child(2n){animation-delay:-.15s;animation-direction:alternate-reverse}
+.editing .ed-card *{pointer-events:none}
+.editing .ed-card .edc,.editing .ed-card .edc *{pointer-events:auto}
+.editing .dragging{animation:none!important;z-index:70;opacity:.92;box-shadow:0 14px 40px rgba(0,0,0,.6);transition:none;position:relative}
+.editing .drop{outline:3px solid #fff!important}
+.editing #mapHost{pointer-events:none}
+.edc{position:absolute;top:8px;left:8px;z-index:8;display:flex;gap:6px;direction:ltr}
+.edc button{width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:rgba(10,18,40,.92);color:#fff;font-size:24px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0}
+.edc small{align-self:center;background:rgba(10,18,40,.92);border-radius:10px;padding:2px 8px;font-size:12px;color:#fff}
+#edbar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:90;display:none;gap:10px;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(8,14,32,.97);border:1.5px solid var(--cyan);box-shadow:0 8px 30px rgba(0,0,0,.6);white-space:nowrap}
+.editing #edbar{display:flex}
+#edbar .eb{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--bd);background:var(--soft);color:var(--fg);font-weight:700;font-size:15px}
+#edbar .eb.ok{background:var(--cyan);color:#021018;border-color:var(--cyan)}
+#edbar .eb.sq{width:40px;padding:0;font-size:22px}
+#edbar span{font-size:14px;opacity:.85}
+.editing #top,.editing #backfab{opacity:.25;pointer-events:none}
+`;document.head.appendChild(st)})();
+
+/* ---------- نص القوس في الشريط ---------- */
+['topTxt','topTxtOn','topSz'].forEach(k=>{if(!EXTK.includes(k))EXTK.push(k)});
+if(S.topTxt===undefined)S.topTxt='سقطرى';if(S.topTxtOn===undefined)S.topTxtOn=true;if(S.topSz===undefined)S.topSz=100;
+function capsule(){const t=document.getElementById('top');if(!t)return;const sp=t.querySelector('.sp');if(!sp)return;
+ sp.innerHTML=(S.topTxtOn&&S.topTxt)?`<button class="cap7" data-go="toptxt" style="--ts:${(S.topSz||100)/100}">${esc(S.topTxt)}</button>`:''}
+const _rt7=renderTop;renderTop=function(){_rt7();capsule()};
+V.toptxt=()=>pg('نص الشريط العلوي','القوس اللي بين الساعة والرجوع',
+ `<div class="pn" style="background:var(--soft);flex:none;text-align:center;padding:22px"><small class="dim">المعاينة</small><div style="margin-top:10px;min-height:60px;display:flex;justify-content:center;align-items:center">${(S.topTxtOn&&S.topTxt)?`<span class="cap7" style="--ts:${(S.topSz||100)/100}">${esc(S.topTxt)}</span>`:'<span class="dim">النص مخفي، والمكان فاضي</span>'}</div></div>`+
+ set('النص الحالي',S.topTxt?esc(S.topTxt):'(فاضي)',`<button class="chip on" data-act="toptxtedit">تغيير الكتابة</button>`)+
+ set('إظهار القوس','لو أخفيته يصير المكان فاضي',`<button class="chip ${S.topTxtOn?'on':''}" data-act="toptxtshow">${S.topTxtOn?'ظاهر':'مخفي'}</button>`)+
+ `<div class="pn" style="background:var(--soft);text-align:center;flex:none"><small class="dim">حجم الكتابة</small><div style="font-size:44px;font-weight:800;line-height:1.2">${S.topSz||100}%</div><div class="row" style="justify-content:center;gap:10px"><button class="btn out" data-act="toptxtsz:-10"><bdi dir="ltr">−10</bdi></button><button class="btn out" data-act="toptxtsz:10"><bdi dir="ltr">+10</bdi></button></div></div>`+
+ btn('رجّع الافتراضي','toptxtreset','out'));
+A.toptxtedit=()=>{askText('نص الشريط العلوي',S.topTxt||'','اكتب أي كلام',v=>{S.topTxt=(v||'').trim().slice(0,40);S.topTxtOn=!!S.topTxt;saveX();render();toast('تم التغيير ✓')});return 'skip'};
+A.toptxtshow=()=>{S.topTxtOn=!S.topTxtOn;if(S.topTxtOn&&!S.topTxt)S.topTxt='سقطرى';saveX()};
+A.toptxtsz=d=>{S.topSz=Math.max(60,Math.min(200,(S.topSz||100)+(+d)));saveX()};
+A.toptxtreset=()=>{S.topTxt='سقطرى';S.topTxtOn=true;S.topSz=100;saveX();toast('رجعت الافتراضي')};
+
+/* ---------- وضع التعديل مثل الآيفون ---------- */
+const ED={on:false,drag:null,lp:0,armed:0};
+const edKey=()=>S.layout||'classic';
+function edAll(){return store.get('edit',{})}
+function edGet(){const a=edAll(),o=a[edKey()]||{};return {sw:o.sw||[],sz:o.sz||{}}}
+function edSet(o){const a=edAll();a[edKey()]=o;store.set('edit',a)}
+function edCards(){const v=document.getElementById('view');if(!v)return[];return [...v.querySelectorAll('.pn,[data-hud]')].filter(e=>!e.parentElement.closest('.pn,[data-hud]'))}
+function swapNodes(a,b){if(a===b||a.contains(b)||b.contains(a))return false;const m=document.createComment('');a.replaceWith(m);b.replaceWith(a);m.replaceWith(b);return true}
+const edF=s=>Math.max(.5,Math.min(2.2,1+.25*s));
+function edSizes(){const cards=edCards(),sz=edGet().sz;
+ cards.forEach(c=>{c.style.flex='';c.style.height='';c.style.width='';c.style.minHeight='';const p=c.parentElement;if(p&&p.dataset.edg){p.style.gridTemplateColumns=p.dataset.edg}});
+ const jobs=[];
+ cards.forEach((c,i)=>{const s=+sz[i]||0;if(!s)return;const p=c.parentElement,cs=getComputedStyle(p),f=edF(s);
+  if(cs.display==='grid'){const cols=cs.gridTemplateColumns.split(' ').map(parseFloat).filter(x=>x>0);
+   if(cols.length>1){const gap=parseFloat(cs.columnGap)||0,k=(window.fit&&fit.k)||1,rel=(c.getBoundingClientRect().left-p.getBoundingClientRect().left)/k;let col=0,x=0;cols.forEach((w,i)=>{if(rel>=x-2)col=i;x+=w+gap});jobs.push({t:'g',p,c,f,col,cols})}}
+  else if(cs.display==='flex'){const col=cs.flexDirection.startsWith('column'),g=parseFloat(getComputedStyle(c).flexGrow)||0;
+   jobs.push({t:'f',c,f,col,g,h:c.offsetHeight,w:c.offsetWidth})}});
+ const gp=new Map();
+ jobs.forEach(j=>{if(j.t==='g'){if(!gp.has(j.p)){j.p.dataset.edg=j.p.style.gridTemplateColumns||'';gp.set(j.p,j.cols.slice())}const arr=gp.get(j.p);arr[j.col]=j.cols[j.col]*j.f}});
+ gp.forEach((arr,p)=>{p.style.gridTemplateColumns=arr.map(x=>`minmax(0,${x.toFixed(1)}fr)`).join(' ')});
+ jobs.forEach(j=>{if(j.t!=='f')return;if(j.g>0)j.c.style.flex=`${(j.g*j.f).toFixed(2)} 1 0%`;else if(j.col)j.c.style.height=Math.round(j.h*j.f)+'px';else j.c.style.width=Math.round(j.w*j.f)+'px'})}
+function edApply(){if(S.route!=='home')return;const cards=edCards(),o=edGet();
+ if(cards.length&&!cards.some(c=>c.dataset.edok)){o.sw.forEach(([i,j])=>{const c=edCards();if(c[i]&&c[j])swapNodes(c[i],c[j])});edCards().forEach(c=>c.dataset.edok='1')}
+ edSizes();
+ if(ED.on)edDecorate()}
+function edDecorate(){const cards=edCards(),sz=edGet().sz;
+ cards.forEach((c,i)=>{c.classList.add('ed-card');c.dataset.edi=i;if(!c.querySelector(':scope>.edc')){const d=document.createElement('div');d.className='edc';d.innerHTML=`<button data-edsz="${i}:-1" aria-label="تصغير">−</button><button data-edsz="${i}:1" aria-label="تكبير">+</button>`;c.appendChild(d)}})}
+const _pm7=placeMap;placeMap=function(){try{edApply()}catch(e){}_pm7()};
+const _r7=render;render=function(){if(ED.drag)return;_r7()};
+const _go7=go;go=function(r){if(ED.on&&r!=='home')edExit();_go7(r)};
+function edEnter(){if(ED.on)return;ED.on=true;if(S.route!=='home')_go7('home');document.getElementById('stage').classList.add('editing');edBar();render();toast('وضع التعديل: اسحب للنقل، − + للحجم، ثم «تم»')}
+function edExit(){ED.on=false;ED.drag=null;clearTimeout(ED.armed);const st=document.getElementById('stage');st.classList.remove('editing');document.querySelectorAll('.edc').forEach(e=>e.remove());document.querySelectorAll('.ed-card').forEach(e=>{e.classList.remove('ed-card','dragging','drop')});const b=document.getElementById('edbar');if(b)b.remove();render()}
+function edBar(){let b=document.getElementById('edbar');if(!b){b=document.createElement('div');b.id='edbar';document.getElementById('stage').appendChild(b)}
+ b.innerHTML=`<span>أيقونات الدوك</span><button class="eb sq" data-edk="isz:-10" aria-label="تصغير الأيقونات">−</button><button class="eb sq" data-edk="isz:10" aria-label="تكبير الأيقونات">+</button><button class="eb" data-edk="reset">${ED.armed?'اضغط للتأكيد':'رجّع الأصل'}</button><button class="eb ok" data-edk="done">تم</button>`}
+function edReset(){const a=edAll();delete a[edKey()];store.set('edit',a);sset('dockord',[]);const o=['home','apps','prayer','maps','music','phone','assist','radar','car','more'];DOCK.sort((a,b)=>o.indexOf(a[0])-o.indexOf(b[0]));S.isz=XD.isz;saveX();applyTheme();render();toast('رجعت الترتيب والأحجام الأصلية')}
+/* نقرات أثناء التعديل */
+window.addEventListener('click',e=>{if(!ED.on)return;const t=e.target;
+ const z=t.closest&&t.closest('[data-edsz]');
+ if(z){e.stopPropagation();e.preventDefault();const [i,d]=z.dataset.edsz.split(':').map(Number),o=edGet();o.sz[i]=Math.max(-2,Math.min(4,(+o.sz[i]||0)+d));if(!o.sz[i])delete o.sz[i];edSet(o);edSizes();_pm7();return}
+ const k=t.closest&&t.closest('[data-edk]');
+ if(k){e.stopPropagation();e.preventDefault();const v=k.dataset.edk;
+  if(v==='done'){edExit();toast('تم الحفظ ✓')}
+  else if(v==='reset'){if(ED.armed){clearTimeout(ED.armed);ED.armed=0;edReset();edBar()}else{ED.armed=setTimeout(()=>{ED.armed=0;edBar()},3000);edBar()}}
+  else if(v.startsWith('isz:')){S.isz=Math.max(70,Math.min(140,(+S.isz||100)+(+v.slice(4))));saveX();applyTheme()}
+  return}
+ e.stopPropagation();e.preventDefault()},true);
+/* السحب */
+function edTarget(x,y,self,sel){return document.elementsFromPoint(x,y).map(e=>e.closest(sel)).find(e=>e&&e!==self)}
+function edStart(e){if(!ED.on||e.button>0)return;if(e.target.closest('[data-edsz],[data-edk]'))return;
+ const dk=e.target.closest('#dock .app'),cd=e.target.closest('.ed-card');const el=dk||cd;if(!el)return;
+ ED.drag={el,kind:dk?'dock':'card',x0:e.clientX,y0:e.clientY,moved:false,id:e.pointerId};e.preventDefault()}
+function edMove(e){const d=ED.drag;if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x0,dy=e.clientY-d.y0;
+ if(!d.moved&&Math.hypot(dx,dy)<8)return;if(!d.moved){d.moved=true;d.el.classList.add('dragging')}
+ const k=(window.fit&&fit.k)||1;d.el.style.transform=`translate(${dx/k}px,${dy/k}px) scale(1.05)`;
+ document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+ const t=edTarget(e.clientX,e.clientY,d.el,d.kind==='dock'?'#dock .app':'.ed-card');if(t)t.classList.add('drop');d.t=t||null}
+function edEnd(e){const d=ED.drag;if(!d||(e.pointerId!==undefined&&e.pointerId!==d.id))return;ED.drag=null;
+ d.el.style.transform='';d.el.classList.remove('dragging');document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+ if(!d.moved||!d.t||e.type==='pointercancel')return;
+ if(d.kind==='dock'){const apps=[...document.querySelectorAll('#dock .app')],i=apps.indexOf(d.el),j=apps.indexOf(d.t);if(i<0||j<0)return;const it=DOCK.splice(i,1)[0];DOCK.splice(j,0,it);sset('dockord',DOCK.map(x=>x[0]));renderDock();edBar()}
+ else{const c=edCards(),i=c.indexOf(d.el),j=c.indexOf(d.t);if(i<0||j<0)return;if(swapNodes(d.el,d.t)){const o=edGet();o.sw.push([i,j]);
+   const sz=o.sz,a=sz[i],b=sz[j];if(a!==undefined)sz[j]=a;else delete sz[j];if(b!==undefined)sz[i]=b;else delete sz[i];
+   edSet(o);d.el.classList.remove('drop');d.t.classList.remove('drop');
+   edCards().forEach((x,n)=>x.dataset.edi=n);edDecorateRefresh();edSizes();_pm7()}}}
+function edDecorateRefresh(){document.querySelectorAll('.edc').forEach(e=>e.remove());edDecorate()}
+document.addEventListener('pointerdown',edStart,true);
+window.addEventListener('pointermove',edMove);window.addEventListener('pointerup',edEnd);window.addEventListener('pointercancel',edEnd);
+/* ضغط مطوّل على كرت بالرئيسية */
+(function(){let tm=0,x0=0,y0=0;const stop=()=>{clearTimeout(tm);tm=0};
+ document.addEventListener('pointerdown',e=>{if(ED.on||S.route!=='home')return;const c=e.target.closest&&e.target.closest('#view .pn,#view [data-hud]');if(!c)return;if(e.target.closest('input,textarea,select'))return;x0=e.clientX;y0=e.clientY;stop();tm=setTimeout(()=>{tm=0;A._lp=Date.now();edEnter()},650)},true);
+ document.addEventListener('pointermove',e=>{if(tm&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)stop()},true);
+ ['pointerup','pointercancel'].forEach(v=>document.addEventListener(v,stop,true))})();
+
+/* ================= v6 (2): بلوتوث الجهاز + أسباب القراءات + فحص شامل + المزيد + رجوع للافتراضي ================= */
+(function(){const st=document.createElement('style');st.textContent=`
+.nsup{font-size:12px!important;line-height:1.25;white-space:normal!important;display:inline-block;max-width:120px;opacity:.85;font-weight:600!important;letter-spacing:0!important}
+.rsn{font-size:13px;opacity:.75;font-weight:600}
+.fst{display:inline-block;min-width:74px;text-align:center;padding:2px 10px;border-radius:999px;font-weight:800;font-size:14px;border:1.5px solid currentColor}
+.fst.ok{color:#34d399}.fst.warn{color:#f5b840}.fst.bad{color:#f43f5e}.fst.na{color:var(--dim,#94a3b8)}
+.hubg{margin-bottom:6px}
+.hubg .sec2{border-bottom:1px solid var(--bd);padding-bottom:6px;margin-bottom:8px;pointer-events:none}
+#undobar{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);z-index:95;display:flex;gap:12px;align-items:center;padding:10px 18px;border-radius:999px;background:rgba(8,14,32,.98);border:1.5px solid var(--cyan);box-shadow:0 8px 30px rgba(0,0,0,.6);font-weight:700}
+#undobar button{height:38px;padding:0 18px;border-radius:999px;border:0;background:var(--cyan);color:#021018;font-weight:800}
+`;document.head.appendChild(st)})();
+
+/* ---------- بلوتوث هذا الجهاز ---------- */
+BTX.self={name:'',orig:'',disc:false,perm:true};
+function selfFetch(){if(!REAL){if(!BTX.self.name)BTX.self={name:'Pixel Tablet',orig:'Pixel Tablet',disc:false,perm:true};return}
+ try{const j=JSON.parse(nat('btSelf')||'{}');BTX.self={name:j.name||'',orig:j.orig||'',disc:!!j.disc,perm:j.perm!==false}}catch(e){}}
+const _bf8=btFetch;btFetch=function(){_bf8();selfFetch()};
+const _bd8=V.btdev;
+V.btdev=()=>{let h=_bd8();const s=BTX.self;
+ const card=`<div class="pn" style="background:var(--soft);flex:none;gap:8px"><div class="row" style="justify-content:space-between;align-items:center"><div><small class="dim">اسم بلوتوث هذا الجهاز (اللي تشوفه الأجهزة الثانية)</small><div style="font-size:22px;font-weight:800">${esc(s.name||'—')}</div></div><span class="bdg ${s.disc?'g':''}">${s.disc?'ظاهر للأجهزة':'مخفي'}</span></div>
+ <div class="row" style="flex-wrap:wrap;gap:8px"><button class="chip on" data-act="btrename">تغيير الاسم (مثل: سقطرى)</button><button class="chip" data-act="btrestore">رجّع الاسم الأصلي${s.orig?' ('+esc(s.orig)+')':''}</button><button class="chip" data-act="btdisc">ظهور للأجهزة ٥ دقايق</button></div>
+ <div class="dim" style="font-size:12px;line-height:1.8">• التغيير يطبّق على بلوتوث الجهاز كله، لأن التطبيق ما يقدر يسوي بلوتوث ثاني منفصل.<br>• الجهاز الثاني ممكن يبقى يشوف الاسم القديم لين «ينسى» الجهاز ويقترن من جديد.</div></div>`;
+ const k='<button class="btn" data-act="btscan"';const i=h.indexOf(k);return i<0?h:h.slice(0,i)+card+h.slice(i)};
+A.btrename=()=>{askText('اسم بلوتوث الجهاز',BTX.self.name||'','مثال: سقطرى',v=>{v=(v||'').trim();if(!v)return;
+ if(REAL){const ok=nat('btSetName',v);selfFetch();toast(ok?'تم تغيير الاسم ✓':'ما قدرت أغيّر الاسم، تأكد من إذن البلوتوث')}else{BTX.self.name=v;toast('معاينة: تم تغيير الاسم')}render()});return 'skip'};
+A.btrestore=()=>{if(REAL){const ok=nat('btRestoreName');selfFetch();toast(ok?'رجع الاسم الأصلي ✓':'ما فيه اسم أصلي محفوظ')}else{BTX.self.name=BTX.self.orig;toast('معاينة: رجع الاسم الأصلي')}};
+A.btdisc=()=>{if(REAL){nat('btDiscoverable');toast('وافق على طلب الظهور اللي بيطلع')}else{BTX.self.disc=true;toast('معاينة: الجهاز ظاهر')}};
+
+/* ---------- أسباب القراءات ---------- */
+const WHY={adapter:'غير مدعوم من القطعة',car:'غير مدعوم من السيارة',none:'ما رد الحين',off:'القطعة غير متصلة'};
+function pstOf(k,pid){const n=S.nat||{};if(!obdLive())return 'off';
+ if(!REAL){const P=obdPack();return (pid<0||P.sup.includes(pid))?'none':'car'}
+ const st=(n.pst||{})[k];if(st==='adapter'||st==='car')return st;
+ if(n.supScanned&&n.sup&&n.sup.length>3&&pid>0&&!n.sup.includes(pid))return 'car';return 'none'}
+function sensorEval(){const P=obdPack(),out=[];
+ for(const [pid,k,l,u,dg,bad,warn,src] of PT){
+  const v=pid<0||src==='b'?P.obd[k]:P.pids[k];const vv=(!P.live||v==null||(src==='b'&&v<0))?null:v;
+  if(vv==null){out.push({k,l,u,dg,st:'na',why:WHY[pstOf(k,pid)]});continue}
+  out.push({k,l,u,dg,v:vv,st:bad&&bad(vv)?'bad':warn&&warn(vv)?'warn':'ok'})}
+ return out}
+const STX={ok:'سليم',warn:'انتبه',bad:'عطل',na:'غير مدعوم'};
+const chip8=s=>`<span class="fst ${s}">${STX[s]}</span>`;
+V.chk_obd=()=>{const P=obdPack(),L=sensorEval(),rd=L.filter(x=>x.st!=='na').length;
+ const rows=L.map(x=>`<div class="kv"><span>${x.l}</span><span>${x.st==='na'?`<span class="rsn">${x.why}</span>`:`<b style="font-size:19px">${(+x.v).toFixed(x.dg)}</b><em class="u">${x.u}</em> `}${x.st==='na'?'':chip8(x.st)}</span></div>`).join('');
+ const mil=P.pids.milOn,dc=P.pids.dtcCount;
+ const milRow=P.live?kvr('لمبة الفحص (MIL)',mil==null?`<span class="rsn">${WHY[pstOf('milOn',1)]}</span>`:(mil?'مضيئة':'مطفأة'),mil?'bad':mil==null?'':'ok2')+kvr('عدد الأعطال المسجلة',dc==null?`<span class="rsn">${WHY[pstOf('dtcCount',1)]}</span>`:dc,dc>0?'bad':dc==null?'':'ok2'):'';
+ return pg('فحص حساسات السيارة',P.live?`تُقرأ ${rd} من ${L.length} حساس، والباقي مكتوب سببه`:'القطعة غير متصلة: كل الحساسات معروضة وسببها مكتوب',
+  (P.live?'':`<div class="dim" style="padding:6px 2px;line-height:1.9">اربط القطعة من صفحة «قطعة OBD» وتتحدث القراءات لحالها.</div>`)+milRow+rows+btn('فحص شامل','gopage:fullchk')+btn('فحص الأعطال','gopage:faults','out')+(P.live?'':btn('ربط القطعة','gopage:obdpg','out')))};
+/* الكروت: اكتب السبب مكان الشرطات */
+const BK={speed:'speed',rpm:'rpm',coolant:'coolant',volts:'volts',fuel:'fuel',load:'load',throttle:'throttle',hp:'maf',l100:'maf',range:'maf'};
+const PIDK={speed:0x0D,rpm:0x0C,coolant:5,volts:-1,fuel:0x2F,load:4,throttle:0x11,maf:0x10};
+const _rb8=refreshBinds;refreshBinds=function(){_rb8();if(!REAL)return;
+ document.querySelectorAll('[data-bind]').forEach(e=>{const k=BK[e.dataset.bind];if(!k)return;
+  if(e.textContent==='--'){if(k==='speed'&&S.gps)return;const w=WHY[pstOf(k,PIDK[k])];e.textContent=w;e.classList.add('nsup')}
+  else if(e.classList.contains('nsup')&&!/^[\d.\-]+$/.test(e.textContent)){/* باقي السبب */}
+  else e.classList.remove('nsup')})};
+
+/* ---------- الفحص الشامل ---------- */
+const FC={run:false,t0:0,demo:null};
+const DEMOFULL=()=>({t:Date.now(),can:true,stored:{st:'ok',codes:['P0420']},pending:{st:'ok',codes:[]},permanent:{st:'nodata'},mon:{st:'ok',a:0x81,b:0x07,c:0xE5,d:0x20},vin:{st:'ok',v:'1HGDEMO0000000000'},ff:{st:'ok',code:'P0420',speed:62,rpm:2100,coolant:88,load:34}});
+function monList(m){const a=m.a,b=m.b,c=m.c,d=m.d,diesel=!!(b&8),o=[];
+ [['الاحتراق الخاطئ (Misfire)',0],['منظومة الوقود',1],['المكونات',2]].forEach(([n,i])=>o.push({n,sup:!!((b>>i)&1),inc:!!((b>>(4+i))&1)}));
+ const nm=diesel?['محفّز NMHC','NOx / SCR','','ضغط الشحن','','حساس غاز العادم','فلتر الجسيمات','EGR / VVT']:['المحوّل الحفّاز','المحوّل الحفّاز المسخّن','نظام التبخر EVAP','الهواء الثانوي','مكيّف التبريد','حساس الأكسجين','سخّان حساس الأكسجين','EGR'];
+ nm.forEach((n,i)=>{if(n)o.push({n,sup:!!((c>>i)&1),inc:!!((d>>i)&1)})});return o}
+const frow=(l,s,det)=>`<div class="kv"><span>${l}</span><span style="display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap">${det?`<span class="rsn" style="direction:rtl">${det}</span>`:''}${chip8(s)}</span></div>`;
+const secWhy=st=>st==='adapter'?WHY.adapter:st==='nodata'?'السيارة ما ردت على هذا الأمر':'ما رد الحين';
+const codeTxt=c=>{const f=fInfo(c);return `<b style="direction:ltr;display:inline-block">${c}</b> ${esc(f[0])}`};
+function fcReport(){const f=REAL?((S.nat&&S.nat.full)||null):FC.demo;if(!f)return null;
+ const rows=[];let bad=0,warn=0,na=0;const add=(l,s,d)=>{rows.push(frow(l,s,d));if(s==='bad')bad++;else if(s==='warn')warn++;else if(s==='na')na++};
+ const mon=f.mon||{};let mil=null;
+ if(mon.st==='ok'){mil=!!(mon.a&0x80);add('لمبة الفحص (MIL)',mil?'bad':'ok',mil?'مضيئة':'مطفأة')}else add('لمبة الفحص (MIL)','na',secWhy(mon.st));
+ const dsec=(l,x,badIf,noneOk)=>{if(!x||x.st==='adapter'||x.st==='none'){add(l,'na',secWhy(x&&x.st));return}
+  if(x.st==='nodata'){noneOk?add(l,'ok','لا توجد أعطال (السيارة ما ردت بأكواد)'):add(l,'na','غير مدعوم من السيارة أو لا توجد');return}
+  if(!x.codes.length){add(l,'ok','لا توجد أعطال');return}add(l,badIf,x.codes.map(codeTxt).join('<br>'))};
+ dsec('أعطال مخزّنة',f.stored,'bad',true);dsec('أعطال معلّقة',f.pending,'warn',true);dsec('أعطال دائمة',f.permanent,'bad',false);
+ if(mon.st==='ok'){const L=monList(mon),sp=L.filter(x=>x.sup),nr=sp.filter(x=>x.inc);
+  add('جاهزية الفحوصات',nr.length?'warn':'ok',`${sp.length-nr.length} من ${sp.length} جاهزة`+(nr.length?' • لم تكتمل: '+nr.map(x=>x.n).join('، '):''));
+  L.filter(x=>!x.sup).length&&rows.push(`<div class="dim" style="font-size:12px;padding:0 4px 6px">غير مدعوم من السيارة: ${L.filter(x=>!x.sup).map(x=>x.n).join('، ')}</div>`)}
+ else add('جاهزية الفحوصات','na',secWhy(mon.st));
+ const v=f.vin;if(v&&v.st==='ok')rows.push(kvr('رقم الهيكل (VIN)',`<span style="direction:ltr;display:inline-block">${esc(v.v)}</span>`));else add('رقم الهيكل (VIN)','na',v&&v.st==='adapter'?WHY.adapter:'غير مدعوم من السيارة أو ما رد');
+ const ff=f.ff;if(ff&&ff.st==='ok'){if(ff.code)add('اللقطة المجمّدة','warn',`عند ${ff.code}: سرعة ${ff.speed??'--'} • دورات ${ff.rpm??'--'} • حرارة ${ff.coolant??'--'}° • حمل ${ff.load??'--'}%`);else add('اللقطة المجمّدة','ok','ما فيه لقطة محفوظة')}else add('اللقطة المجمّدة','na',ff&&ff.st==='adapter'?WHY.adapter:'غير مدعوم من السيارة أو ما رد');
+ const P=obdPack(),vo=P.obd.volts,cv=P.pids.ctrlV,run=(P.obd.rpm||0)>400,bv=cv!=null?cv:(vo!=null&&vo>0?vo:null);
+ if(bv==null)add('جهد البطارية','na',WHY[pstOf('volts',-1)]);else{const s=run?(bv<12.5||bv>15.2?'bad':bv<13.2?'warn':'ok'):(bv<12?'bad':bv<12.4?'warn':'ok');add('جهد البطارية',s,bv.toFixed(1)+' فولت'+(run?' (المحرك شغّال)':' (المحرك مطفأ)'))}
+ const SE=sensorEval(),sb=SE.filter(x=>x.st==='bad'),sw=SE.filter(x=>x.st==='warn'),sn=SE.filter(x=>x.st==='na');
+ add('الحساسات',sb.length?'bad':sw.length?'warn':'ok',`${SE.length-sn.length} تُقرأ • ${sn.length} غير مدعومة`+(sb.length||sw.length?' • '+sb.concat(sw).map(x=>x.l).join('، '):''));
+ rows.push(`<div class="kv"><span>ضغط الكفرات</span><span style="display:flex;gap:8px;align-items:center"><span class="rsn">ما يتوفر في OBD القياسي</span>${chip8('na')}<button class="chip" data-go="tires">إدخال يدوي</button></span></div>`);
+ const sum=bad?'bad':warn?'warn':'ok';
+ const head=`<div class="pn" style="background:var(--soft);flex:none;text-align:center;gap:6px"><div style="font-size:15px;opacity:.7">النتيجة العامة</div><div>${chip8(sum)}</div><div class="dim" style="font-size:13px">${bad} عطل • ${warn} انتباه • ${na} غير مدعوم • ${new Date(f.t).toLocaleTimeString('ar')}</div></div>`;
+ return head+rows.join('')}
+V.fullchk=()=>{const rep=fcReport(),live=obdLive();
+ const go=FC.run?`<button class="btn" style="opacity:.6">⏳ جاري الفحص... (ممكن ياخذ نصف دقيقة)</button>`:btn(rep?'↻ إعادة الفحص':'🔍 ابدأ الفحص الشامل','fullrun');
+ return pg('فحص شامل','الأعطال، الجاهزية، رقم الهيكل، الحساسات، البطارية',(live||!REAL?'':`<div class="dim" style="color:#f5b840;line-height:1.9">القطعة غير متصلة. اربطها من صفحة «قطعة OBD» وشغّل السيارة (أو الكونتاكت) قبل الفحص.</div>`)+go+(rep||`<div class="dim" style="padding:10px;line-height:2">اضغط «ابدأ» وبيطلع تقرير: سليم / انتبه / عطل / غير مدعوم، وكل بند غير مدعوم يكتب سببه.</div>`),`<button class="chip" data-go="chk_obd">الحساسات</button>`)};
+A.fullrun=()=>{if(REAL){if(!obdLive()){toast('اربط القطعة أول');return}FC.t0=Date.now();FC.run=true;nat('obdFull')}else{FC.run=true;FC.t0=Date.now();setTimeout(()=>{FC.demo=DEMOFULL();FC.run=false;keepScroll(render)},1500)}};
+setInterval(()=>{if(S.route!=='fullchk'||!FC.run)return;const f=S.nat&&S.nat.full;
+ if(REAL&&f&&f.t>=FC.t0){FC.run=false;keepScroll(render)}else if(Date.now()-FC.t0>45000){FC.run=false;toast('انتهت المهلة، السيارة ما ردت');keepScroll(render)}},900);
+
+/* ---------- المزيد: مجموعات ---------- */
+(function(){const all={};HUB.forEach(g=>g[1].forEach(t=>{all[t[0]]=t}));
+ [['fullchk','فحص شامل','check','#22c55e'],['toptxt','نص الشريط العلوي','spark','#38bdf8'],['act:edithome','تعديل الواجهة','apps','#8b5cf6'],['reset','رجوع للافتراضي','warn','#f43f5e'],['act:night','وضع الليل','moon','#a78bfa'],['act:strip','إخفاء/إظهار الشريط','grid','#64748b']].forEach(t=>{all[t[0]]=t});
+ const G=[['فحص السيارة',['check','carhub','fullchk','chk_obd','faults','engine','fuel','accel','tires','limits']],
+  ['الصوت والبلوتوث والاتصال',['btdev','obdpg','bt','audio','chk_bt','chk_sound','sys:sound','sys:wifi','chk_net','alerts']],
+  ['الشاشة والمظهر',['themes','theme','wall','drive','toptxt','act:edithome','arrange','res','chk_screen','sys:display']],
+  ['القيادة',['rec','score','hud','spal','maint2','docs','autoth','vcmd','trips','park']],
+  ['أدوات',['compass','level','fuelcalc','stopw','notes','emerg','extapps','exp','remind','prayer']],
+  ['النظام',['apps','settings','sysperm','sys:location','sys:app','chk_phone','chk_gps','reset','act:night','act:strip']]];
+ const used=new Set();const out=G.map(g=>[g[0],g[1].filter(id=>all[id]).map(id=>{used.add(id);return all[id]})]);
+ const rest=Object.keys(all).filter(id=>!used.has(id)).map(id=>all[id]);if(rest.length)out.push(['أخرى',rest]);
+ HUB.length=0;out.forEach(g=>HUB.push(g))})();
+const _more8=V.more;
+V.more=()=>_more8().replace(/<div><div class="sec2">/g,'<div class="hubg"><div class="sec2">').replace(/data-go="act:([^"]+)"/g,'data-act="$1"').replace(/grid-template-columns:repeat\(5,1fr\)/g,'grid-template-columns:repeat(5,1fr);gap:8px');
+A.edithome=()=>{go('home');edEnter();return 'skip'};
+
+/* ---------- رجوع للافتراضي + تراجع ---------- */
+const RSTK=['ah_cfg','ah_ext','ah_hl','ah_dockord','ah_topord','ah_edit','ah_fx','ah_res','ah_perfk'];
+const KEEPCFG=['odo','lastService','interval'];
+V.reset=()=>pg('رجوع للافتراضي','يرجّع الشكل والإعدادات كلها لأصلها',
+ `<div class="pn" style="background:var(--soft);flex:none;line-height:2"><b>يرجع للأصل:</b> الألوان والثيمات والخلفيات والنصوص والأسماء وترتيب الواجهة والدقة والتأثيرات.<br><b>ما يتأثر:</b> رحلاتك ومصاريفك وملاحظاتك ووثائقك وربط القطعة وعداد الكيلومترات.<br>بعد الضغط يطلع زر «تراجع» لو ندمت.</div>`+btn('رجّع كل شي للافتراضي الحين','resetdef'));
+A.resetdef=()=>{try{const bak={ts:Date.now(),v:{}};RSTK.forEach(k=>{bak.v[k]=localStorage.getItem(k)});localStorage.setItem('ah_undo',JSON.stringify(bak));
+  let cfg={};try{const c=JSON.parse(localStorage.getItem('ah_cfg')||'{}');KEEPCFG.forEach(k=>{if(k in c)cfg[k]=c[k]})}catch(e){}
+  RSTK.forEach(k=>localStorage.removeItem(k));localStorage.setItem('ah_cfg',JSON.stringify(cfg))}catch(e){toast('ما قدرت أرجّع');return 'skip'}
+ if(REAL){try{nat('setRes',100);nat('setPref','carName','')}catch(e){}}
+ location.reload();return 'skip'};
+function undoBar(){let bak=null;try{bak=JSON.parse(localStorage.getItem('ah_undo')||'null')}catch(e){}
+ if(!bak)return;if(Date.now()-bak.ts>30000){try{localStorage.removeItem('ah_undo')}catch(e){}return}
+ const st=document.getElementById('stage');if(!st||document.getElementById('undobar'))return;
+ const b=document.createElement('div');b.id='undobar';b.innerHTML='<span>تم الرجوع للافتراضي</span><button data-undo="1">تراجع</button>';st.appendChild(b);
+ const kill=()=>{b.remove();try{localStorage.removeItem('ah_undo')}catch(e){}};setTimeout(kill,Math.max(1000,30000-(Date.now()-bak.ts)));
+ b.querySelector('button').addEventListener('click',()=>{try{RSTK.forEach(k=>{const v=bak.v[k];if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)});localStorage.removeItem('ah_undo')}catch(e){}
+  if(REAL){try{nat('setRes',JSON.parse(bak.v.ah_res||'100'))}catch(e){}}location.reload()})}
+setTimeout(undoBar,1500);
+
+/* ================= v6 (3): عشر تيمات بتصاميم مختلفة تماماً (رسم أصلي) ================= */
+(function(){const st=document.createElement('style');st.textContent=`
+.L9{position:relative;height:100%;display:grid;gap:12px;min-height:0}
+.L9>.scn{position:absolute;inset:0;z-index:0;border-radius:var(--pr,22px);overflow:hidden;pointer-events:none}
+.L9>.scn svg{width:100%;height:100%;display:block}
+.L9>*:not(.scn){position:relative;z-index:1;min-width:0;min-height:0}
+.L9 .pn.tr{background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.pill9 svg{width:20px;height:20px;flex:none}
+.L9 .pn.gl{background:rgba(8,14,32,.42);backdrop-filter:blur(6px)}
+.c9{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px}
+.big9{font-weight:800;line-height:1;letter-spacing:-2px}
+.um9{font-size:15px;opacity:.7;letter-spacing:2px}
+.ring9{position:relative;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring9 img,.ring9 .ar{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center}
+.ring9 .ar svg{width:46%;height:46%}
+.vin9{border-radius:50%;background:repeating-radial-gradient(circle at 50% 50%,#0b0b10 0 3px,#17171f 3px 5px);box-shadow:0 0 0 4px #1d1d28,0 12px 30px rgba(0,0,0,.6);position:relative;display:grid;place-items:center;flex:none}
+.vin9.sp{animation:spin9 6s linear infinite}
+.vin9 i{width:34%;height:34%;border-radius:50%;display:grid;place-items:center;overflow:hidden}
+.vin9 i img{width:100%;height:100%;object-fit:cover}
+@keyframes spin9{to{transform:rotate(360deg)}}
+.ctl9{display:flex;gap:10px;justify-content:center;align-items:center}
+.ctl9 button{width:46px;height:46px;border-radius:50%;border:1px solid var(--bd);background:var(--soft);color:var(--fg);font-size:18px}
+.ctl9 .pp{width:58px;height:58px;background:var(--cyan);color:#021018}
+.pill9{display:inline-flex;gap:8px;align-items:center;padding:8px 16px;border-radius:999px;background:var(--soft);border:1px solid var(--bd);font-weight:700;font-size:15px;white-space:nowrap}
+.dots9{display:flex;gap:7px;justify-content:center}.dots9 i{width:8px;height:8px;border-radius:50%;background:var(--fg);opacity:.3}.dots9 i.on{opacity:1;background:var(--cyan);width:22px;border-radius:8px}
+.vbar9{position:relative;flex:1;width:34px;border-radius:17px;background:rgba(255,255,255,.1);overflow:hidden;align-self:center}
+.vbar9 i{position:absolute;left:0;right:0;bottom:0;border-radius:17px;background:linear-gradient(0deg,var(--cyan),#fff);transition:height .4s}
+.hbar9{position:relative;height:38px;border-radius:19px;background:rgba(255,255,255,.1);overflow:hidden}
+.hbar9 i{position:absolute;top:0;bottom:0;right:0;border-radius:19px;background:linear-gradient(270deg,var(--cyan),#fff);transition:width .4s}
+.sweep9{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 300deg,rgba(74,222,128,.55) 360deg);animation:spin9 3.2s linear infinite}
+.tape9{position:relative;height:100%;overflow:hidden;border-radius:14px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.seg9{font-family:'Courier New',monospace;font-weight:900;letter-spacing:4px}
+/* الدوك المنحني وزر الوسط حسب التصميم */
+#stage[data-lay=r_riich] #dock{border-radius:70px 70px 24px 24px/42px 42px 24px 24px}
+#stage[data-lay=r_sunset] #dock{border-radius:40px}
+#stage[data-lay=r_sunset] #dock .app:nth-child(5) i{width:76px;height:76px;border-radius:50%;margin-top:-34px;box-shadow:0 0 0 6px rgba(8,14,32,.9),0 10px 26px rgba(0,0,0,.6)}
+#stage[data-lay=r_synth] #dock{border-radius:0;border-color:var(--cyan);box-shadow:0 0 26px var(--cyan)}
+#stage[data-lay=r_radar] #dock{border-radius:50px}
+#stage[data-lay=r_jet] #dock{border-radius:12px;border-top:3px solid var(--cyan)}
+#stage[data-lay=r_paper] #dock{background:rgba(255,255,255,.92);border-color:#d6dde8}
+#stage[data-lay=r_paper] .app{color:#334155}
+#stage[data-lay=r_mosaic] #dock{border-radius:30px 8px 30px 8px}
+#stage[data-lay=r_orbit] #dock{border-radius:999px;left:120px;right:120px}
+`;document.head.appendChild(st)})();
+
+/* ---------- رسومات أصلية ---------- */
+function carRear(col,glow){const c=col||'#c8d3e6';return `<svg viewBox="0 0 300 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;filter:drop-shadow(0 10px 14px rgba(0,0,0,.55))">
+<ellipse cx="150" cy="146" rx="128" ry="9" fill="#000" opacity=".45"/>
+<path d="M66 74Q78 24 150 24Q222 24 234 74Z" fill="${c}"/>
+<path d="M80 70Q90 36 150 36Q210 36 220 70Z" fill="#0a1220"/><path d="M96 70Q104 46 150 46Q196 46 204 70Z" fill="#fff" opacity=".07"/>
+<path d="M26 118Q26 82 58 76L242 76Q274 82 274 118L274 132Q274 140 266 140L34 140Q26 140 26 132Z" fill="${c}"/>
+<path d="M26 112L274 112L274 126Q274 134 266 134L34 134Q26 134 26 126Z" fill="#000" opacity=".22"/>
+<path d="M36 90h56l-5 17H34z" fill="#ff2a3d"/><path d="M264 90h-56l5 17h53z" fill="#ff2a3d"/>
+<path d="M36 90h56l-1 4H35z" fill="#fff" opacity=".35"/><path d="M264 90h-56l1 4h55z" fill="#fff" opacity=".35"/>
+${glow?`<ellipse cx="62" cy="99" rx="40" ry="16" fill="#ff2a3d" opacity=".28"/><ellipse cx="238" cy="99" rx="40" ry="16" fill="#ff2a3d" opacity=".28"/>`:''}
+<rect x="118" y="100" width="64" height="20" rx="4" fill="#e8edf5"/><rect x="123" y="104" width="54" height="12" rx="2" fill="#1b2433"/>
+<ellipse cx="62" cy="144" rx="24" ry="13" fill="#05070c"/><ellipse cx="238" cy="144" rx="24" ry="13" fill="#05070c"/></svg>`}
+function carSide(col){const c=col||'#c8d3e6';return `<svg viewBox="0 0 400 140" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block"><ellipse cx="200" cy="126" rx="170" ry="8" fill="#000" opacity=".4"/>
+<path d="M24 100Q24 84 52 80L118 74Q146 40 200 38Q262 38 292 72L346 80Q378 86 378 102L378 112L24 112Z" fill="${c}"/>
+<path d="M128 72Q150 48 200 46Q252 46 276 72Z" fill="#0a1220"/><path d="M200 46V72" stroke="${c}" stroke-width="5"/>
+<circle cx="94" cy="112" r="24" fill="#06080d"/><circle cx="94" cy="112" r="11" fill="#6b7a94"/><circle cx="312" cy="112" r="24" fill="#06080d"/><circle cx="312" cy="112" r="11" fill="#6b7a94"/>
+<path d="M372 90h-14v10h16z" fill="#fff" opacity=".8"/><path d="M26 92h12v10H26z" fill="#ff2a3d"/></svg>`}
+function roadArt(o){let ds='';for(let k=0;k<7;k++){const t1=Math.pow(k/7,1.7),t2=Math.pow((k+.55)/7,1.7),y1=210+240*t1,y2=210+240*t2,w1=1.2+9*t1,w2=1.2+9*t2;ds+=`<path d="M${400-w1} ${y1}L${400+w1} ${y1}L${400+w2} ${y2}L${400-w2} ${y2}Z" fill="${o.line}" opacity=".9"/>`}
+ let st='';if(o.stars)for(let i=0;i<46;i++){st+=`<circle cx="${(i*97)%800}" cy="${(i*53)%190}" r="${(i%3)*.5+.6}" fill="#fff" opacity="${.3+(i%4)*.15}"/>`}
+ return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sk${o.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.s1}"/><stop offset="1" stop-color="${o.s2}"/></linearGradient><linearGradient id="rd${o.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.r1}"/><stop offset="1" stop-color="${o.r2}"/></linearGradient></defs>
+<rect width="800" height="450" fill="url(#sk${o.id})"/>${st}${o.sun?`<circle cx="400" cy="178" r="${o.sr||58}" fill="${o.sun}" opacity=".92"/>`:''}
+<path d="M0 205Q110 150 230 192T470 186T800 172V215H0Z" fill="${o.hill}"/><rect y="208" width="800" height="242" fill="${o.g}"/>
+<path d="M372 208L428 208L880 450L-80 450Z" fill="url(#rd${o.id})"/><path d="M372 208L-80 450" stroke="${o.line}" stroke-width="3" opacity=".6"/><path d="M428 208L880 450" stroke="${o.line}" stroke-width="3" opacity=".6"/>${ds}</svg>`}
+const car9=(col,w,b,glow)=>`<div style="position:absolute;left:50%;bottom:${b||'4%'};width:${w||'34%'};transform:translateX(-50%);z-index:1">${carRear(col,glow)}</div>`;
+const artI=m=>REAL&&S.art&&S.src==='phone'?`<img src="data:image/jpeg;base64,${S.art}" alt="">`:`<span class="ar" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)">${ic('music','#fff',2)}</span>`;
+const ctl9=m=>`<div class="ctl9"><button data-act="mprev" aria-label="السابق">⏮</button><button class="pp" data-act="mtoggle" aria-label="تشغيل">${m.playing?'⏸':'▶'}</button><button data-act="mnext" aria-label="التالي">⏭</button></div>`;
+const mt9=m=>`<b style="font-size:18px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%">${m.has?esc(m.title)||'—':'لا يوجد تشغيل'}</b><span class="dim" style="font-size:13px">${m.has?esc(m.artist):'شغّل من جوالك'}</span>`;
+const mini9=(l,bind,u,v,col)=>`<div class="st" style="flex:1"><small>${l}</small><b style="${col?`color:${col}`:''}"><span data-bind="${bind}">${v}</span><em>${u}</em></b></div>`;
+const spd9=(sz,extra)=>`<span class="spd big9" data-bind="speed" style="font-size:${sz}px;${extra||''}">${fv(D().speed)}</span>`;
+const rpmG=(col,sz,max)=>`<div class="gbox" style="min-height:0;width:${sz}px;height:${sz}px;flex:none">${arcw('rpm',max||8000,col,84,12,.75)}<div class="gc"><span class="spd" data-bind="rpm" style="font-size:${Math.round(sz/5)}px">${fv(D().rpm)}</span><small>RPM</small></div></div>`;
+const spdG=(col,sz,lim)=>`<div class="gbox" style="min-height:0;width:${sz}px;height:${sz}px;flex:none">${arcw('speed',S.gmax,col,84,13,.8)}<div class="gc"><span class="spd" data-bind="speed" style="font-size:${Math.round(sz/3.2)}px">${fv(D().speed)}</span><small>${S.unit==='mph'?'MPH':'KM/H'}</small>${lim?`<div class="lim" data-lim style="margin-top:6px">${S.limit}</div>`:''}</div></div>`;
+const clk9=(sz)=>{const c=clockParts();return `<div class="clock" style="justify-content:center"><b data-clock style="font-size:${sz}px">${c.t}</b><span>${c.ap}</span></div>`};
+const pr9=()=>{const p=prayerState();return `<button class="pill9" data-go="prayer">${ic('mosque','#f5b840',2)}${p.next} ${fmtH(p.nextH)}</button>`};
+
+const LAY9={};
+/* 1) ريتش: موسيقى دائرية يسار + عداد دائري كبير يمين + سيارة على طريق + دوك منحني */
+LAY9.r_riich=()=>{const m=curMedia(),d=D();return `<div class="L9" style="grid-template-columns:1fr 1.35fr 1.15fr;grid-template-rows:1fr"><div class="scn">${roadArt({id:'a',s1:'#050b1c',s2:'#143a6b',sun:'#7dd3fc',sr:34,r1:'#1b2742',r2:'#0b1222',line:'#e6edf8',hill:'#0b1830',g:'#071126',stars:1})}${car9('#d7deec','30%','3%',1)}</div>
+ <section class="pn tr c9"><div class="ring9" style="width:230px;height:230px;box-shadow:0 0 0 6px rgba(255,255,255,.12),0 0 0 9px var(--cyan),0 14px 40px rgba(0,0,0,.6)">${artI(m)}</div>${mt9(m)}${ctl9(m)}</section>
+ <section class="pn tr c9" style="justify-content:flex-start;padding-top:6px">${clk9(40)}<div class="dim">${dateStr()} • ${hijri()}</div>${pr9()}</section>
+ <section class="pn tr c9">${spdG('#38bdf8',330,1)}<div class="row" style="gap:10px;justify-content:center;width:100%">${mini9('حرارة المحرك','coolant','°C',fv(d.coolant))}${mini9('الدورات','rpm','',fv(d.rpm))}</div></section></div>`};
+/* 2) غروب الطريق: قرص فينيل + رقم سرعة كبير فوق + جانب */
+LAY9.r_sunset=()=>{const m=curMedia(),d=D();return `<div class="L9" style="grid-template-columns:1fr 1.5fr 1fr;grid-template-rows:200px 1fr"><div class="scn">${roadArt({id:'b',s1:'#2a0b3a',s2:'#ff7a3d',sun:'#ffd27a',sr:78,r1:'#2c2030',r2:'#120a18',line:'#ffe9c4',hill:'#3a1230',g:'#1a0b1c'})}${car9('#e8d6c8','28%','2%',1)}</div>
+ <section class="pn tr c9" style="grid-row:1/3"><div class="vin9 ${m.playing?'sp':''}" style="width:240px;height:240px"><i style="background:linear-gradient(135deg,#ec4899,#f59e0b)">${REAL&&S.art&&S.src==='phone'?`<img src="data:image/jpeg;base64,${S.art}" alt="">`:ic('music','#fff',2)}</i></div>${mt9(m)}${ctl9(m)}</section>
+ <section class="pn tr c9" style="grid-column:2">${spd9(130,'text-shadow:0 6px 30px rgba(0,0,0,.6)')}<span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span></section>
+ <section class="pn tr c9" style="grid-column:3;grid-row:1/3"><div class="pill9">${ic('pulse','#fb923c',2)}<span data-bind="coolant">${fv(d.coolant)}</span>°C</div>${clk9(40)}<div class="dim">${dateStr()}</div>${pr9()}</section></div>`};
+/* 3) ثلاث عدادات */
+LAY9.r_tri=()=>{const m=curMedia(),d=D();return `<div class="L9" style="grid-template-columns:1fr 1.5fr 1fr;grid-template-rows:1fr auto">
+ <section class="pn c9">${spdG('#22d3ee',230,0)}<small class="dim">السرعة</small></section>
+ <section class="pn c9" style="background:radial-gradient(circle at 50% 70%,rgba(34,211,238,.18),transparent 60%),var(--panel)">${spd9(120)}<span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span><div style="width:62%">${carRear('#dfe6f2','',0,1)}</div></section>
+ <section class="pn c9">${rpmG('#f43f5e',230)}<small class="dim">دورات المحرك</small></section>
+ <section class="pn mini" style="grid-column:1/3">${`<div class="art" style="${bg('linear-gradient(135deg,#ec4899,#8b5cf6)')};overflow:hidden">${REAL&&S.art&&S.src==='phone'?`<img src="data:image/jpeg;base64,${S.art}" style="width:100%;height:100%;object-fit:cover" alt="">`:ic('music')}</div><div class="t"><b>${m.has?esc(m.title)||'—':'لا يوجد تشغيل'}</b><span class="dim" style="font-size:13px">${m.has?esc(m.artist):'شغّل من جوالك'}</span></div><div class="ctl"><button data-act="mprev" aria-label="السابق">⏮</button><button class="pp" data-act="mtoggle" aria-label="تشغيل">${m.playing?'⏸':'▶'}</button><button data-act="mnext" aria-label="التالي">⏭</button></div>`}</section>
+ <section class="pn c9" style="flex-direction:row;flex-wrap:wrap;justify-content:center"><button class="pill9" data-go="maps">${ic('nav','#38bdf8',2)}الخرائط</button><button class="pill9" data-go="phone">${ic('phone','#22c55e',2)}الاتصال</button><div class="dots9" style="width:100%"><i class="on"></i><i></i><i></i></div></section></div>`};
+/* 4) شبكة النيون */
+LAY9.r_synth=()=>{const d=D(),m=curMedia(),bars=[['rpm','الدورات',8000,'#f0abfc'],['coolant','الحرارة',130,'#fb923c'],['fuel','الوقود',100,'#34d399']];
+ let grid='';for(let i=-10;i<=10;i++)grid+=`<path d="M400 205L${400+i*120} 450" stroke="#e879f9" stroke-width="1.4" opacity=".55"/>`;for(let k=1;k<9;k++){const y=205+245*Math.pow(k/9,1.8);grid+=`<path d="M0 ${y}H800" stroke="#e879f9" stroke-width="1.2" opacity=".5"/>`}
+ return `<div class="L9" style="grid-template-columns:1fr 2fr 1fr"><div class="scn"><svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12043a"/><stop offset="1" stop-color="#6d1b8f"/></linearGradient></defs><rect width="800" height="450" fill="#0c0220"/><rect width="800" height="205" fill="url(#sy)"/><circle cx="400" cy="170" r="90" fill="#ffb347"/><path d="M0 150H800M0 168H800M0 186H800" stroke="#12043a" stroke-width="5" opacity=".7"/><rect y="205" width="800" height="245" fill="#0c0220"/>${grid}</svg></div>
+ <section class="pn gl c9" style="justify-content:space-around">${bars.slice(0,2).map(b=>`<div style="width:100%"><div class="row" style="justify-content:space-between"><small class="dim">${b[1]}</small><b data-bind="${b[0]}">${fv(d[b[0]])}</b></div><div class="hbar9"><i data-hbar="${b[0]}:${b[2]}" style="width:0%"></i></div></div>`).join('')}</section>
+ <section class="pn tr c9"><span class="seg9" data-bind="speed" style="font-size:210px;color:#fff;text-shadow:0 0 22px #e879f9,0 0 60px #c026d3;line-height:1">${fv(d.speed)}</span><span class="um9" style="color:#f0abfc">${S.unit==='mph'?'MPH':'KM/H'}</span></section>
+ <section class="pn gl c9" style="justify-content:space-around"><div style="width:100%"><div class="row" style="justify-content:space-between"><small class="dim">الوقود</small><b data-bind="fuel">${fv(d.fuel)}</b></div><div class="hbar9"><i data-hbar="fuel:100" style="width:0%"></i></div></div>${clk9(34)}${pr9()}</section></div>`};
+/* 5) رادار */
+LAY9.r_radar=()=>{const d=D(),m=curMedia();const rings=[1,.78,.56,.34].map(r=>`<circle cx="150" cy="150" r="${140*r}" fill="none" stroke="#4ade80" stroke-opacity=".35"/>`).join('');
+ return `<div class="L9" style="grid-template-columns:1fr 1.3fr 1fr;grid-template-rows:1fr 1fr auto">
+ <section class="pn c9" style="grid-row:1"><small class="dim">حرارة المحرك</small><b class="big9" style="font-size:54px"><span data-bind="coolant">${fv(d.coolant)}</span><em class="um9">°C</em></b></section>
+ <section class="pn tr c9" style="grid-column:2;grid-row:1/3"><div class="ring9" style="width:400px;height:400px;background:radial-gradient(circle,rgba(74,222,128,.12),rgba(0,0,0,.55) 70%);box-shadow:0 0 0 3px rgba(74,222,128,.55),0 0 60px rgba(74,222,128,.25)"><div class="sweep9"></div><svg viewBox="0 0 300 300" style="position:absolute;inset:0">${rings}<path d="M150 10V290M10 150H290" stroke="#4ade80" stroke-opacity=".3"/></svg><div class="c9" style="position:relative">${spd9(120,'color:#bbf7d0;text-shadow:0 0 24px #22c55e')}<span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span></div></div></section>
+ <section class="pn c9" style="grid-column:3;grid-row:1"><small class="dim">الدورات</small><b class="big9" style="font-size:54px"><span data-bind="rpm">${fv(d.rpm)}</span></b></section>
+ <section class="pn c9" style="grid-column:1;grid-row:2">${clk9(40)}${pr9()}</section>
+ <section class="pn c9" style="grid-column:3;grid-row:2"><small class="dim">البطارية</small><b class="big9" style="font-size:54px"><span data-bind="volts">${d.volts==null?'--':d.volts.toFixed(1)}</span><em class="um9">V</em></b></section>
+ <section class="pn mini" style="grid-column:1/4"><div class="art" style="${bg('linear-gradient(135deg,#16a34a,#065f46)')};overflow:hidden">${ic('music')}</div><div class="t"><b>${m.has?esc(m.title)||'—':'لا يوجد تشغيل'}</b><span class="dim" style="font-size:13px">${m.has?esc(m.artist):'شغّل من جوالك'}</span></div><div class="ctl"><button data-act="mprev" aria-label="السابق">⏮</button><button class="pp" data-act="mtoggle" aria-label="تشغيل">${m.playing?'⏸':'▶'}</button><button data-act="mnext" aria-label="التالي">⏭</button></div></section></div>`};
+/* 6) قمرة الطيار */
+LAY9.r_jet=()=>{const d=D(),tape=[0,1,2,3,4,5,6].map(i=>`<div style="font-size:${i===3?44:22}px;font-weight:800;opacity:${i===3?1:.35};line-height:1.5">${'·'}</div>`).join('');
+ return `<div class="L9" style="grid-template-columns:1.2fr 1fr 1.2fr;grid-template-rows:1fr auto">
+ <section class="pn c9"><div style="width:100%;max-width:300px;height:230px;overflow:hidden;position:relative">${rpmG('#fbbf24',300)}</div><small class="dim">دورات المحرك x1000</small></section>
+ <section class="pn c9" style="background:linear-gradient(180deg,#0b2a4a 0 50%,#4a2c12 50%)"><div class="tape9" style="width:100%;background:rgba(0,0,0,.35)"><small class="dim">السرعة</small>${spd9(130,'color:#fff')}<div style="width:80%;height:2px;background:#fbbf24;margin:4px 0"></div><span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span>${clk9(30)}</div></section>
+ <section class="pn c9"><div style="width:100%;max-width:300px;height:230px;overflow:hidden;position:relative">${spdG('#38bdf8',300,1)}</div><small class="dim">السرعة</small></section>
+ <section class="pn" style="grid-column:1/4;display:flex;gap:12px;align-items:center;padding:8px 14px">${mini9('الحرارة','coolant','°C',fv(d.coolant))}${mini9('الحمل','load','%',fv(d.load))}${mini9('الخانق','throttle','%',fv(d.throttle))}${mini9('الوقود','fuel','%',fv(d.fuel))}${mini9('البطارية','volts','V',d.volts==null?'--':d.volts.toFixed(1))}</section></div>`};
+/* 7) الشريط الطويل */
+LAY9.r_timeline=()=>{const d=D(),V6=[['coolant','الحرارة','°C',130],['rpm','الدورات','',8000],['load','الحمل','%',100],['throttle','الخانق','%',100],['fuel','الوقود','%',100],['volts','البطارية','V',16]];
+ return `<div class="L9" style="grid-template-columns:repeat(6,1fr);grid-template-rows:auto 1fr">
+ <section class="pn" style="grid-column:1/7;display:flex;gap:20px;align-items:center"><div class="c9" style="flex:none;min-width:260px">${spd9(110)}<span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span></div><div style="flex:1"><div class="hbar9" style="height:54px;border-radius:27px"><i data-hbar="speed:${S.gmax}" style="width:0%;border-radius:27px"></i></div><div class="row" style="justify-content:space-between;opacity:.6;font-size:13px;margin-top:6px"><span>0</span><span>${Math.round(S.gmax/2)}</span><span>${S.gmax}</span></div></div><div class="c9" style="flex:none">${clk9(34)}${pr9()}</div></section>
+ ${V6.map(v=>`<section class="pn c9" style="justify-content:space-between;padding:12px 6px"><b style="font-size:24px"><span data-bind="${v[0]}">${v[0]==='volts'?(d.volts==null?'--':d.volts.toFixed(1)):fv(d[v[0]])}</span><em class="um9">${v[2]}</em></b><div class="vbar9" style="min-height:120px"><i data-vbar="${v[0]}:${v[3]}" style="height:0%"></i></div><small class="dim">${v[1]}</small></section>`).join('')}</div>`};
+/* 8) ورقي فاتح */
+LAY9.r_paper=()=>{const d=D(),m=curMedia(),p=prayerState();return `<div class="L9" style="grid-template-columns:1fr 1.6fr 1fr;grid-template-rows:1fr 1fr">
+ <section class="pn" style="grid-row:1/3;display:flex;flex-direction:column;justify-content:space-between"><div><div class="clock"><b data-clock style="font-size:104px;font-weight:300;letter-spacing:-4px">${clockParts().t}</b></div><div style="font-size:20px;opacity:.7">${dateStr()}</div><div style="font-size:14px;opacity:.55">${hijri()}</div></div>${pr9()}<div style="font-size:14px;opacity:.6">${esc(S.carName)}</div></section>
+ <section class="pn c9" style="grid-row:1/3;background:transparent;border-color:transparent;box-shadow:none"><div class="seg9" style="letter-spacing:-6px;font-family:inherit;font-weight:200;font-size:300px;line-height:.9"><span data-bind="speed">${fv(d.speed)}</span></div><div style="width:46%;height:3px;background:var(--cyan);border-radius:3px"></div><span class="um9" style="margin-top:6px">${S.unit==='mph'?'MPH':'KM/H'}</span></section>
+ <section class="pn" style="display:flex;flex-direction:column;justify-content:space-around;gap:6px">${[['الحرارة','coolant','°C',fv(d.coolant)],['الدورات','rpm','',fv(d.rpm)],['الوقود','fuel','%',fv(d.fuel)]].map(r=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid rgba(0,0,0,.08);padding-bottom:6px"><span style="opacity:.6">${r[0]}</span><b style="font-size:26px"><span data-bind="${r[1]}">${r[3]}</span><em class="um9">${r[2]}</em></b></div>`).join('')}</section>
+ <section class="pn" style="display:flex;align-items:center;gap:12px"><div class="ring9" style="width:70px;height:70px">${artI(m)}</div><div style="flex:1;min-width:0">${mt9(m)}</div><div class="ctl9"><button class="pp" data-act="mtoggle" aria-label="تشغيل" style="width:48px;height:48px">${m.playing?'⏸':'▶'}</button></div></section></div>`};
+/* 9) فسيفساء */
+LAY9.r_mosaic=()=>{const d=D(),m=curMedia(),p=prayerState();return `<div class="L9" style="grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr)">
+ <section class="pn c9" style="grid-column:1/3;grid-row:1/3;background:linear-gradient(135deg,rgba(244,114,182,.35),rgba(124,58,237,.35)),var(--panel)">${spd9(190)}<span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span><div style="width:44%">${carRear('#f1d5e6','',0,1)}</div></section>
+ <section class="pn c9" style="grid-column:3;grid-row:1/3"><div class="ring9" style="width:150px;height:150px;border-radius:26px">${artI(m)}</div>${mt9(m)}${ctl9(m)}</section>
+ <section class="pn c9" style="grid-column:4;grid-row:1">${clk9(38)}<div class="dim" style="font-size:12px">${dateStr()}</div></section>
+ <section class="pn c9" style="grid-column:4;grid-row:2"><small class="dim">${p.next}</small><b style="font-size:30px">${fmtH(p.nextH)}</b><small class="dim">بعد ${left(p.mins)}</small></section>
+ <section class="pn" style="grid-column:1/3;grid-row:3;display:flex;flex-direction:column"><div class="mapbox" style="flex:1;min-height:60px" data-go="maps">${REAL?'':mapSvg()}</div></section>
+ <section class="pn c9" style="grid-column:3;grid-row:3"><small class="dim">حرارة المحرك</small><b class="big9" style="font-size:44px"><span data-bind="coolant">${fv(d.coolant)}</span><em class="um9">°C</em></b></section>
+ <section class="pn c9" style="grid-column:4;grid-row:3"><small class="dim">البطارية</small><b class="big9" style="font-size:44px"><span data-bind="volts">${d.volts==null?'--':d.volts.toFixed(1)}</span><em class="um9">V</em></b></section></div>`};
+/* 10) المدار */
+LAY9.r_orbit=()=>{const d=D(),m=curMedia(),p=prayerState();const sat=(t,b,u,v)=>`<section class="pn c9" style="border-radius:50%;aspect-ratio:1;max-height:100%;justify-self:center;align-self:center;width:150px;height:150px;padding:0"><small class="dim">${t}</small><b style="font-size:30px"><span data-bind="${b}">${v}</span><em class="um9">${u}</em></b></section>`;
+ const ring=[1,.78,.56].map((r,i)=>`<ellipse cx="400" cy="225" rx="${360*r}" ry="${200*r}" fill="none" stroke="#a78bfa" stroke-opacity="${.35-i*.08}" stroke-dasharray="${i?'4 8':'0'}"/>`).join('');
+ let stars='';for(let i=0;i<60;i++)stars+=`<circle cx="${(i*131)%800}" cy="${(i*71)%450}" r="${(i%3)*.5+.5}" fill="#fff" opacity="${.25+(i%5)*.12}"/>`;
+ return `<div class="L9" style="grid-template-columns:1fr 2.2fr 1fr;grid-template-rows:repeat(3,1fr)"><div class="scn"><svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice"><rect width="800" height="450" fill="#070718"/>${stars}${ring}<circle cx="400" cy="225" r="120" fill="#a78bfa" opacity=".08"/></svg></div>
+ ${sat('الحرارة','coolant','°C',fv(d.coolant))}
+ <section class="pn tr c9" style="grid-column:2;grid-row:1/4">${spd9(190,'text-shadow:0 0 40px #a78bfa')}<span class="um9">${S.unit==='mph'?'MPH':'KM/H'}</span>${clk9(34)}</section>
+ ${sat('الدورات','rpm','',fv(d.rpm))}
+ ${sat('الوقود','fuel','%',fv(d.fuel))}
+ <section class="pn c9" style="border-radius:50%;width:150px;height:150px;justify-self:center;align-self:center;padding:0;grid-column:1;grid-row:3"><small class="dim">${p.next}</small><b style="font-size:26px">${fmtH(p.nextH)}</b></section>
+ <section class="pn c9" style="border-radius:50%;width:150px;height:150px;justify-self:center;align-self:center;padding:0;grid-column:3;grid-row:1;overflow:hidden">${artI(m)}</section>
+ <section class="pn c9" style="border-radius:50%;width:150px;height:150px;justify-self:center;align-self:center;padding:0;grid-column:3;grid-row:2"><small class="dim">البطارية</small><b style="font-size:30px"><span data-bind="volts">${d.volts==null?'--':d.volts.toFixed(1)}</span><em class="um9">V</em></b></section>
+ <section class="pn c9" style="grid-column:3;grid-row:3;background:transparent;border-color:transparent;box-shadow:none">${ctl9(m)}</section></div>`};
+const _h9=V.home;V.home=()=>LAY9[S.layout]?LAY9[S.layout]():_h9();
+
+/* أشرطة حية */
+const _rb9=refreshBinds;refreshBinds=function(){_rb9();const d=D();
+ document.querySelectorAll('[data-vbar]').forEach(e=>{const [k,mx]=e.dataset.vbar.split(':'),v=d[k];e.style.height=(v==null?0:Math.max(0,Math.min(100,v/(+mx)*100)))+'%'});
+ document.querySelectorAll('[data-hbar]').forEach(e=>{const [k,mx]=e.dataset.hbar.split(':'),v=d[k];e.style.width=(v==null?0:Math.max(0,Math.min(100,v/(+mx)*100)))+'%'})};
+const _at9=applyTheme;applyTheme=function(){_at9();const s=document.getElementById('stage');if(s)s.dataset.lay=S.layout||'classic'};
+
+/* swap يشمل مواضع الشبكة */
+const SWP=['gridArea','gridColumn','gridRow','order'];
+const _sn9=swapNodes;swapNodes=function(a,b){const r=_sn9(a,b);if(r)SWP.forEach(p=>{const t=a.style[p];a.style[p]=b.style[p];b.style[p]=t});return r};
+
+/* ---------- أشكال مصغّرة + الثيمات ---------- */
+const THL={r_riich:'عداد دائري وموسيقى حلقية',r_sunset:'غروب وفينيل',r_tri:'ثلاث عدادات',r_synth:'شبكة نيون',r_radar:'رادار',r_jet:'قمرة طيار',r_timeline:'شريط طويل',r_paper:'ورقي فاتح',r_mosaic:'فسيفساء',r_orbit:'مدار'};
+const _th9=thumb;
+thumb=function(t){const L=t.layout;if(!THL[L])return _th9(t);const ac=t.acc,bgs={r_riich:['#050b1c','#143a6b'],r_sunset:['#2a0b3a','#ff7a3d'],r_tri:['#04101c','#0b2438'],r_synth:['#12043a','#6d1b8f'],r_radar:['#02100a','#064e3b'],r_jet:['#0b2a4a','#4a2c12'],r_timeline:['#081020','#10244a'],r_paper:['#eef2f8','#dbe3ef'],r_mosaic:['#1a0826','#3b1257'],r_orbit:['#05050f','#16123a']}[L];
+ const f='#fff',o=(x,y,w,h,op,c,r)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r||2}" fill="${c||f}" opacity="${op||.3}"/>`,ci=(x,y,r,op,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c||ac}" opacity="${op||.5}"/>`;
+ const arcS=(cx,cy,r,w)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ac}" stroke-width="${w||2.4}" stroke-dasharray="${r*3.2} ${r*3.2}" opacity=".95"/>`;
+ const road=`<path d="M70 38L90 38L128 70L32 70Z" fill="#000" opacity=".4"/>${o(76,48,8,3,.7)}`;
+ const B={r_riich:ci(30,34,15,.25,'#fff')+ci(30,34,11,.9,'#8b5cf6')+road+arcS(124,36,17)+o(112,32,24,8,.9,f,1),
+  r_sunset:ci(80,36,14,.9,'#ffd27a')+road+ci(28,44,13,.9,'#111')+ci(28,44,4,.9,'#ec4899')+o(60,8,40,13,.9,f,2),
+  r_tri:arcS(26,34,15)+arcS(134,34,15)+o(54,6,52,40,.18)+o(70,14,20,12,.9,f,1)+o(8,56,90,10,.35)+o(104,56,48,10,.35)+ci(70,76,1.5,1,f)+ci(80,76,1.5,.5,f)+ci(90,76,1.5,.5,f),
+  r_synth:ci(80,34,18,.95,'#ffb347')+`<path d="M80 44L10 70M80 44L150 70M80 44V70M0 56H160M0 63H160" stroke="#e879f9" opacity=".8" stroke-width=".8"/>`+o(60,12,40,22,.85,f,1),
+  r_radar:ci(80,36,28,.18,'#4ade80')+ci(80,36,18,.18,'#4ade80')+`<path d="M80 36L80 8A28 28 0 0 1 106 26Z" fill="#4ade80" opacity=".5"/>`+o(8,8,34,22,.3)+o(118,8,34,22,.3)+o(8,40,34,22,.3)+o(118,40,34,22,.3),
+  r_jet:`<path d="M16 50A22 22 0 0 1 60 50" fill="none" stroke="${ac}" stroke-width="3"/><path d="M100 50A22 22 0 0 1 144 50" fill="none" stroke="${ac}" stroke-width="3"/>`+o(62,8,36,44,.5,'#6b4a2a')+o(62,8,36,22,.6,'#1d5f9a')+o(8,58,144,10,.25),
+  r_timeline:o(6,6,148,16,.35)+o(10,10,88,8,.95,ac,4)+[0,1,2,3,4,5].map(i=>o(8+i*25,28,21,40,.18)+o(8+i*25+6,68-(10+i*4+6),9,10+i*4+6,.85,ac,3)).join(''),
+  r_paper:o(6,6,148,66,.9,'#fff',3)+o(12,14,30,22,.5,'#94a3b8')+o(56,14,48,40,.14,'#0ea5e9')+o(112,14,36,6,.3,'#94a3b8')+o(112,26,36,6,.3,'#94a3b8')+o(112,38,36,6,.3,'#94a3b8')+o(60,22,40,18,.9,'#0f172a',1),
+  r_mosaic:o(6,6,70,40,.55,ac,4)+o(80,6,34,40,.3)+o(118,6,36,18,.3)+o(118,28,36,18,.3)+o(6,50,70,20,.3)+o(80,50,34,20,.3)+o(118,50,36,20,.3),
+  r_orbit:`<ellipse cx="80" cy="38" rx="62" ry="28" fill="none" stroke="${ac}" stroke-opacity=".5"/><ellipse cx="80" cy="38" rx="40" ry="18" fill="none" stroke="${ac}" stroke-opacity=".35" stroke-dasharray="2 3"/>`+o(62,24,36,22,.9,f,2)+ci(18,16,9,.4)+ci(18,60,9,.4)+ci(142,16,9,.4)+ci(142,60,9,.4)+ci(18,38,9,.4)+ci(142,38,9,.4)};
+ return `<svg viewBox="0 0 160 90" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="tg${L}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bgs[0]}"/><stop offset="1" stop-color="${bgs[1]}"/></linearGradient></defs><rect x="0" y="0" width="160" height="75" rx="6" fill="url(#tg${L})"/>${B[L]}<rect x="5" y="76" width="150" height="10" rx="${L==='r_orbit'?5:L==='r_synth'?0:L==='r_riich'?5:3}" fill="${L==='r_paper'?'#fff':'#0b1226'}" stroke="${ac}" stroke-opacity=".5" stroke-width=".5"/>${[0,1,2,3,4,5,6,7,8,9].map(i=>`<rect x="${12+i*14}" y="78.5" width="7" height="5" rx="1.5" fill="${i===0?ac:'#8fa3c9'}" opacity="${i===0?1:.55}"/>`).join('')}</svg>`};
+const GRP9='تصاميم خرافية ✦';
+[['riich','ريتش','#38bdf8','6,14,34','10,20,46',70,1,'','neon','r_riich',240,30,36],
+ ['sunroad','غروب الطريق','#fb923c','40,10,30','30,12,34',66,1,'','digital','r_sunset',240,26,40],
+ ['tri3','ثلاث عدادات','#22d3ee','4,10,20','8,18,34',80,0,'','classic','r_tri',260,22,28],
+ ['synthw','شبكة النيون','#f0abfc','12,4,30','24,8,52',72,1,'','neon','r_synth',240,4,4],
+ ['radar9','الرادار','#4ade80','2,16,10','4,26,16',78,0,'','thin','r_radar',240,30,50],
+ ['jet9','قمرة الطيار','#fbbf24','8,10,16','14,18,28',86,0,'','bold','r_jet',320,10,12],
+ ['timel','الشريط الطويل','#60a5fa','8,16,32','12,24,50',80,0,'','bar','r_timeline',240,16,20],
+ ['paper9','ورقي فاتح','#0ea5e9','236,240,246','255,255,255',94,0,'','digital','r_paper',240,18,26],
+ ['mosaic9','فسيفساء','#f472b6','20,8,30','34,12,52',78,0,'','classic','r_mosaic',240,28,30],
+ ['orbit9','المدار','#a78bfa','6,6,24','14,12,44',70,1,'','thin','r_orbit',240,60,60]].forEach(a=>{const t=mk(a.concat([GRP9]));if(a[0]==='paper9'){t.fg='#1b2330';t.stage='linear-gradient(180deg,#f3f6fb,#d9e2ef)'}TH.push(t)});
 
 /* ================= الإقلاع ================= */
 applyWelcome();

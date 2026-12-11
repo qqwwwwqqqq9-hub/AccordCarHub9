@@ -34,6 +34,19 @@ object Bt {
         Build.VERSION.SDK_INT < 31 ||
             ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
+    /** اسم بلوتوث الجهاز نفسه */
+    @SuppressLint("MissingPermission")
+    fun selfName(ctx: Context): String = try { adapter(ctx)?.name ?: "" } catch (e: Exception) { "" }
+
+    @SuppressLint("MissingPermission")
+    fun setSelfName(ctx: Context, n: String): Boolean = try { adapter(ctx)?.setName(n) ?: false } catch (e: Exception) { false }
+
+    @SuppressLint("MissingPermission")
+    fun isDiscoverable(ctx: Context): Boolean = try {
+        val m = adapter(ctx)?.scanMode
+        m == BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE
+    } catch (e: Exception) { false }
+
     @SuppressLint("MissingPermission")
     fun nameOf(d: BluetoothDevice): String = try { d.name ?: d.address } catch (e: Exception) { d.address }
 

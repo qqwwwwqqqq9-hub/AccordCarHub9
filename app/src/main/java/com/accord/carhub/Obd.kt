@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -18,6 +20,7 @@ object Obd {
     @Volatile private var curSock: BluetoothSocket? = null
     @Volatile var wantScan = false
     @Volatile var wantClear = false
+    @Volatile var wantFull = false
 
     private fun alive(g: Int): Boolean = gen.get() == g
 
@@ -61,6 +64,8 @@ object Obd {
         closeSock()
         Store.obd = Store.obd.copy(live = false)
         Store.obdStatus = "موقوف"
+        Store.pst = emptyMap()
+        Store.pids = emptyMap()
         Store.supScanned = false
         Store.obdEcu = false
     }
@@ -87,28 +92,139 @@ object Obd {
     )
 
     private fun bytes(resp: String, prefix: String): List<Int>? {
-        val s = resp.replace(" ", "").replace("\n", "").uppercase()
+        val s = resp.replace(Regex("\\s"), "").uppercase()
         val i = s.indexOf(prefix)
         if (i < 0) return null
         return s.substring(i + prefix.length).chunked(2).filter { it.length == 2 }.mapNotNull { it.toIntOrNull(16) }
     }
 
-    private fun parseDtc(resp: String): List<String> {
-        val bs = bytes(resp, "43") ?: return emptyList()
-        val out = mutableListOf<String>()
-        var i = 0
-        while (i + 1 < bs.size) {
-            val a = bs[i]
-            val b = bs[i + 1]
-            i += 2
-            if (a == 0 && b == 0) continue
-            val letter = "PCBU"[(a shr 6) and 3]
-            val d2 = (a shr 4) and 3
-            val d3 = (a and 0xF).toString(16)
-            val rest = b.toString(16).padStart(2, '0')
-            out.add("$letter$d2$d3$rest".uppercase())
+    private fun codeOf(a: Int, b: Int): String {
+        val letter = "PCBU"[(a shr 6) and 3]
+        val d2 = (a shr 4) and 3
+        val d3 = (a and 0xF).toString(16)
+        val rest = b.toString(16).padStart(2, '0')
+        return "$letter$d2$d3$rest".uppercase()
+    }
+
+    private fun isHex(s: String): Boolean = s.isNotEmpty() && s.all { (it in '0'..'9') || (it in 'A'..'F') }
+
+    /** يفك ردود ELM (سطر واحد أو عدة إطارات) إلى رسائل hex بدون مسافات */
+    private fun messages(raw: String): List<String> {
+        val out = ArrayList<String>()
+        var buf: StringBuilder? = null
+        for (ln in raw.split('\r', '\n')) {
+            val s = ln.replace(" ", "").uppercase()
+            if (s.isEmpty()) continue
+            if (s.length >= 2 && s[1] == ':' && isHex(s.substring(0, 1))) {
+                val b0 = buf
+                if (b0 != null) b0.append(s.substring(2))
+                continue
+            }
+            if (!isHex(s)) continue
+            if (s.length == 3) {
+                val b1 = buf
+                if (b1 != null) out.add(b1.toString())
+                buf = StringBuilder()
+                continue
+            }
+            val b2 = buf
+            if (b2 != null) { out.add(b2.toString()); buf = null }
+            out.add(s)
         }
+        val b3 = buf
+        if (b3 != null) out.add(b3.toString())
         return out
+    }
+
+    /** أكواد الأعطال: في سيارات CAN أول بايت بعد 43/47/4A هو العدد، وفي غيرها أزواج مباشرة */
+    private fun dtcFrom(raw: String, prefix: String, can: Boolean): List<String> {
+        val out = LinkedHashSet<String>()
+        for (m in messages(raw)) {
+            if (!m.startsWith(prefix)) continue
+            val bs = m.substring(prefix.length).chunked(2).mapNotNull { it.toIntOrNull(16) }
+            val data = if (can && bs.isNotEmpty()) bs.drop(1) else bs
+            var k = 0
+            while (k + 1 < data.size) {
+                val a = data[k]
+                val b = data[k + 1]
+                k += 2
+                if (a == 0 && b == 0) continue
+                out.add(codeOf(a, b))
+            }
+        }
+        return out.toList()
+    }
+
+    private fun vinFrom(raw: String): String {
+        val sb = StringBuilder()
+        for (m in messages(raw)) {
+            val i = m.indexOf("4902")
+            if (i < 0) continue
+            val bs = m.substring(i + 4).chunked(2).mapNotNull { it.toIntOrNull(16) }.drop(1)
+            for (x in bs) if (x in 33..126) sb.append(x.toChar())
+        }
+        return if (sb.length > 17) sb.substring(0, 17) else sb.toString()
+    }
+
+    /** الفحص الشامل: الأعطال، الجاهزية، رقم الهيكل، اللقطة المجمدة */
+    private fun fullCheck(raw: (String) -> String, can: Boolean): String {
+        val o = JSONObject()
+        o.put("t", System.currentTimeMillis())
+        o.put("can", can)
+        val modes = listOf(Triple("stored", "03", "43"), Triple("pending", "07", "47"), Triple("permanent", "0A", "4A"))
+        for (md in modes) {
+            val r = raw(md.second)
+            val u = r.uppercase()
+            val s = JSONObject()
+            if (u.contains("?")) {
+                s.put("st", "adapter")
+            } else if (messages(r).any { it.startsWith(md.third) }) {
+                s.put("st", "ok")
+                s.put("codes", JSONArray(dtcFrom(r, md.third, can)))
+            } else if (u.contains("NO DATA")) {
+                s.put("st", "nodata")
+            } else {
+                s.put("st", "none")
+            }
+            o.put(md.first, s)
+        }
+        // لمبة الفحص + جاهزية المراقبات
+        val r1 = raw("0101")
+        val b1 = bytes(r1, "4101")
+        val mon = JSONObject()
+        if (r1.contains("?")) mon.put("st", "adapter")
+        else if (b1 != null && b1.size >= 4) {
+            mon.put("st", "ok")
+            mon.put("a", b1[0]); mon.put("b", b1[1]); mon.put("c", b1[2]); mon.put("d", b1[3])
+        } else mon.put("st", if (r1.uppercase().contains("NO DATA")) "nodata" else "none")
+        o.put("mon", mon)
+        // رقم الهيكل
+        val rv = raw("0902")
+        val vin = JSONObject()
+        if (rv.contains("?")) vin.put("st", "adapter")
+        else {
+            val v = vinFrom(rv)
+            if (v.length >= 11) { vin.put("st", "ok"); vin.put("v", v) }
+            else vin.put("st", if (rv.uppercase().contains("NO DATA")) "nodata" else "none")
+        }
+        o.put("vin", vin)
+        // اللقطة المجمدة
+        val rf = raw("020200")
+        val ff = JSONObject()
+        val bf = bytes(rf, "420200")
+        if (rf.contains("?")) ff.put("st", "adapter")
+        else if (bf != null && bf.size >= 2) {
+            ff.put("st", "ok")
+            if (bf[0] == 0 && bf[1] == 0) ff.put("code", "") else ff.put("code", codeOf(bf[0], bf[1]))
+            if (!(bf[0] == 0 && bf[1] == 0)) {
+                bytes(raw("020D00"), "420D00")?.getOrNull(0)?.let { ff.put("speed", it) }
+                bytes(raw("020C00"), "420C00")?.let { if (it.size >= 2) ff.put("rpm", (it[0] * 256 + it[1]) / 4) }
+                bytes(raw("020500"), "420500")?.getOrNull(0)?.let { ff.put("coolant", it - 40) }
+                bytes(raw("020400"), "420400")?.getOrNull(0)?.let { ff.put("load", it * 100 / 255) }
+            }
+        } else ff.put("st", if (rf.uppercase().contains("NO DATA")) "nodata" else "none")
+        o.put("ff", ff)
+        return o.toString()
     }
 
     private fun sleepAlive(g: Int, ms: Long) {
@@ -165,7 +281,7 @@ object Obd {
                 val ins = sock.inputStream
                 val out = sock.outputStream
 
-                fun cmd(c: String): String {
+                fun raw(c: String): String {
                     while (ins.available() > 0) ins.read()
                     out.write((c + "\r").toByteArray())
                     out.flush()
@@ -180,8 +296,10 @@ object Obd {
                             sb.append(ch)
                         } else Thread.sleep(15)
                     }
-                    return sb.toString().replace("\r", " ").replace("\n", " ").trim()
+                    return sb.toString()
                 }
+
+                fun cmd(c: String): String = raw(c).replace("\r", " ").replace("\n", " ").trim()
 
                 if (cmd("ATZ").isBlank() && cmd("ATI").isBlank()) throw IOException("adapter silent")
                 cmd("ATE0"); cmd("ATL0"); cmd("ATS0"); cmd("ATH0"); cmd("ATSP0")
@@ -208,6 +326,32 @@ object Obd {
                     Store.supScanned = sup.isNotEmpty()
                 }
                 scanSup()
+                val pst = HashMap<String, String>()
+                fun known(pid: Int): Boolean = Store.supScanned && sup.size > 3
+
+                // سبب عدم ظهور القراءة: القطعة ما تفهم الأمر / السيارة ما تدعمه / مدعوم لكن ما رد
+                fun why(r: String, pid: Int): String {
+                    val u = r.uppercase()
+                    return if (u.contains("?")) "adapter"
+                    else if (known(pid)) (if (sup.contains(pid)) "none" else "car")
+                    else if (u.contains("NO DATA") && Store.obdEcu) "car"
+                    else "none"
+                }
+
+                fun rd(key: String, pid: Int, min: Int): List<Int>? {
+                    if (known(pid) && !sup.contains(pid)) { pst[key] = "car"; return null }
+                    val hx = pid.toString(16).uppercase().padStart(2, '0')
+                    val r = cmd("01" + hx)
+                    val bs = bytes(r, "41" + hx)
+                    if (bs != null && bs.size >= min) { pst[key] = "ok"; return bs }
+                    pst[key] = why(r, pid)
+                    return null
+                }
+
+                fun isCan(): Boolean {
+                    val p = cmd("ATDPN").uppercase().replace("A", "").trim()
+                    return p.isNotEmpty() && p[0] in '6'..'9'
+                }
                 val pm = HashMap<String, Double>()
                 var xi = 0
                 var miss = 0
@@ -216,24 +360,36 @@ object Obd {
                 while (alive(g)) {
                     var d = Store.obd
                     var got = false
-                    bytes(cmd("010D"), "410D")?.getOrNull(0)?.let { d = d.copy(speed = it); got = true }
-                    bytes(cmd("010C"), "410C")?.let { if (it.size >= 2) { d = d.copy(rpm = (it[0] * 256 + it[1]) / 4); got = true } }
+                    rd("speed", 0x0D, 1)?.let { d = d.copy(speed = it[0]); got = true }
+                    rd("rpm", 0x0C, 2)?.let { d = d.copy(rpm = (it[0] * 256 + it[1]) / 4); got = true }
                     if (n % 3 == 0) {
-                        bytes(cmd("0105"), "4105")?.getOrNull(0)?.let { d = d.copy(coolant = it - 40); got = true }
-                        bytes(cmd("0104"), "4104")?.getOrNull(0)?.let { d = d.copy(load = it * 100 / 255) }
-                        bytes(cmd("0111"), "4111")?.getOrNull(0)?.let { d = d.copy(throttle = it * 100 / 255) }
-                        bytes(cmd("0110"), "4110")?.let { if (it.size >= 2) d = d.copy(maf = (it[0] * 256 + it[1]) / 100.0) }
+                        rd("coolant", 0x05, 1)?.let { d = d.copy(coolant = it[0] - 40); got = true }
+                        rd("load", 0x04, 1)?.let { d = d.copy(load = it[0] * 100 / 255) }
+                        rd("throttle", 0x11, 1)?.let { d = d.copy(throttle = it[0] * 100 / 255) }
+                        rd("maf", 0x10, 2)?.let { d = d.copy(maf = (it[0] * 256 + it[1]) / 100.0) }
                     }
                     if (n % 6 == 0) {
-                        bytes(cmd("012F"), "412F")?.getOrNull(0)?.let { d = d.copy(fuel = it * 100 / 255) }
-                        Regex("([0-9]+\\.?[0-9]*)\\s*V", RegexOption.IGNORE_CASE).find(cmd("ATRV"))
-                            ?.groupValues?.get(1)?.toDoubleOrNull()?.let { d = d.copy(volts = it) }
+                        rd("fuel", 0x2F, 1)?.let { d = d.copy(fuel = it[0] * 100 / 255) }
+                        val rv = cmd("ATRV")
+                        val vv = Regex("([0-9]+\\.?[0-9]*)\\s*V", RegexOption.IGNORE_CASE).find(rv)
+                            ?.groupValues?.get(1)?.toDoubleOrNull()
+                        if (vv != null) { d = d.copy(volts = vv); pst["volts"] = "ok" }
+                        else pst["volts"] = if (rv.contains("?")) "adapter" else "none"
                     }
                     if (got) miss = 0 else miss++
                     val ecu = miss < 4
                     Store.obdEcu = ecu
                     Store.obdStatus = if (ecu) "متصل" else "القطعة متصلة لكن السيارة مطفأة أو ما ترد"
                     if (ecu && !Store.supScanned) scanSup()
+                    if (!ecu) {
+                        // السيارة ما ترد: نمسح القيم القديمة بدل ما نعرض أرقام قديمة
+                        for (k in pst.keys.toList()) if (k != "volts") pst[k] = "none"
+                        pm.clear()
+                        Store.pids = HashMap(pm)
+                    }
+                    if (known(0)) {
+                        for (e in EXTRA) if (!sup.contains(e.pid)) pst[e.key] = "car"
+                    }
 
                     // قراءة حساس إضافي واحد في كل دورة (للحفاظ على السرعة)
                     if (ecu && Store.supScanned) {
@@ -242,22 +398,32 @@ object Obd {
                             val e = list[xi % list.size]
                             xi++
                             val hx = e.pid.toString(16).uppercase().padStart(2, '0')
-                            val bs = bytes(cmd("01" + hx), "41" + hx)
+                            val rr = cmd("01" + hx)
+                            val bs = bytes(rr, "41" + hx)
                             if (bs != null && bs.isNotEmpty()) {
                                 val v = e.dec(bs)
                                 if (v != null) {
                                     pm[e.key] = v
-                                    Store.pids = HashMap(pm)
-                                }
+                                    pst[e.key] = "ok"
+                                } else pst[e.key] = "none"
+                            } else {
+                                pm.remove(e.key)
+                                pst[e.key] = why(rr, e.pid)
                             }
+                            Store.pids = HashMap(pm)
                         }
                     }
                     n++
                     Store.obd = d.copy(live = true)
+                    Store.pst = HashMap(pst)
 
                     if (wantScan) {
                         wantScan = false
-                        Store.faultCodes = parseDtc(cmd("03"))
+                        Store.faultCodes = dtcFrom(raw("03"), "43", isCan())
+                    }
+                    if (wantFull) {
+                        wantFull = false
+                        Store.fullJson = fullCheck({ c -> raw(c) }, isCan())
                     }
                     if (wantClear) {
                         wantClear = false
@@ -271,6 +437,8 @@ object Obd {
                 Store.obd = Store.obd.copy(live = false)
                 Store.supScanned = false
                 Store.obdEcu = false
+                Store.pst = emptyMap()
+                Store.pids = emptyMap()
                 // لو كان ثابت أكثر من 20 ثانية نبدأ العد من جديد، وإلا نزيد الانتظار تدريجياً
                 if (okSince > 0 && System.currentTimeMillis() - okSince > 20000) fails = 0
                 fails++

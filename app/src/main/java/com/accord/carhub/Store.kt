@@ -33,6 +33,12 @@ object Store {
     @Volatile var obdEcu: Boolean = false
     @Volatile var obdManualOff: Boolean = false
 
+    /** حالة كل قراءة: ok / adapter (القطعة ما تفهم الأمر) / car (السيارة ما تدعمه) / none (مدعوم لكن ما رد) */
+    @Volatile var pst: Map<String, String> = emptyMap()
+
+    /** نتيجة آخر «فحص شامل» (JSON) */
+    @Volatile var fullJson: String? = null
+
     /** الأجهزة المتصلة حالياً عبر أي بروفايل (العنوان ← الاسم) */
     @Volatile var btConn: Map<String, String> = emptyMap()
 }

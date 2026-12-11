@@ -23,6 +23,9 @@ class Bridge(private val act: MainActivity) {
 
     private fun granted(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
+    /** القيمة تنعرض فقط لو آخر قراءة ناجحة، وإلا null (بدون أصفار وهمية ولا قيم قديمة) */
+    private fun okv(key: String, v: Any): Any = if (Store.pst[key] == "ok") v else JSONObject.NULL
+
     @JavascriptInterface
     fun state(): String {
         val o = JSONObject()
@@ -38,11 +41,22 @@ class Bridge(private val act: MainActivity) {
         o.put("obdOff", Store.obdManualOff)
         o.put(
             "obd", JSONObject()
-                .put("live", d.live).put("speed", d.speed).put("rpm", d.rpm)
-                .put("coolant", d.coolant).put("volts", d.volts).put("fuel", d.fuel)
-                .put("load", d.load).put("throttle", d.throttle).put("maf", d.maf)
+                .put("live", d.live)
+                .put("speed", okv("speed", d.speed))
+                .put("rpm", okv("rpm", d.rpm))
+                .put("coolant", okv("coolant", d.coolant))
+                .put("volts", okv("volts", d.volts))
+                .put("fuel", okv("fuel", d.fuel))
+                .put("load", okv("load", d.load))
+                .put("throttle", okv("throttle", d.throttle))
+                .put("maf", okv("maf", d.maf))
         )
         o.put("sup", JSONArray(Store.supported))
+        val ps = JSONObject()
+        for ((k, v) in Store.pst) ps.put(k, v)
+        o.put("pst", ps)
+        val fj = Store.fullJson
+        if (fj != null) { try { o.put("full", JSONObject(fj)) } catch (_: Exception) { } }
         o.put("supScanned", Store.supScanned)
         val pj = JSONObject()
         for ((k, v) in Store.pids) pj.put(k, v)
@@ -104,6 +118,45 @@ class Bridge(private val act: MainActivity) {
     @JavascriptInterface fun setRes(p: Int) { prefs.resPct = p.coerceIn(50, 100); act.applyRes(prefs.resPct) }
     @JavascriptInterface fun obdStop() { Obd.stop() }
     @JavascriptInterface fun obdStart() { Thread { Obd.restart(ctx) }.start() }
+
+    @JavascriptInterface fun obdFull() { Obd.wantFull = true }
+
+    // بلوتوث هذا الجهاز: الاسم وإمكانية الظهور
+    @JavascriptInterface
+    fun btSelf(): String {
+        val o = JSONObject()
+        o.put("name", Bt.selfName(ctx))
+        o.put("orig", prefs.btOrigName)
+        o.put("disc", Bt.isDiscoverable(ctx))
+        o.put("perm", Bt.hasPerm(ctx))
+        return o.toString()
+    }
+
+    @JavascriptInterface
+    fun btSetName(n: String): Boolean {
+        val nm = n.trim().take(40)
+        if (nm.isEmpty() || !Bt.hasPerm(ctx)) return false
+        if (prefs.btOrigName.isEmpty()) prefs.btOrigName = Bt.selfName(ctx)
+        return Bt.setSelfName(ctx, nm)
+    }
+
+    @JavascriptInterface
+    fun btRestoreName(): Boolean {
+        val o = prefs.btOrigName
+        if (o.isEmpty() || !Bt.hasPerm(ctx)) return false
+        return Bt.setSelfName(ctx, o)
+    }
+
+    @JavascriptInterface
+    fun btDiscoverable() {
+        act.runOnUiThread {
+            try {
+                val i = Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                i.putExtra(android.bluetooth.BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)
+                act.startActivity(i)
+            } catch (_: Exception) { }
+        }
+    }
 
     @JavascriptInterface fun obdScan() { Obd.wantScan = true }
     @JavascriptInterface fun obdClear() { Obd.wantClear = true }
