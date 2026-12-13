@@ -11,7 +11,7 @@ android {
         applicationId = "com.accord.carhub"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29952180
+        versionCode = 29952360
         versionName = "1.0"
     }
 
