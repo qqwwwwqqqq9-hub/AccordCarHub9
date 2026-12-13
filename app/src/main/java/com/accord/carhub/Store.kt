@@ -39,6 +39,15 @@ object Store {
     /** نتيجة آخر «فحص شامل» (JSON) */
     @Volatile var fullJson: String? = null
 
+    /** تعريف القطعة (الاسم والإصدار والبروتوكول ونوع الاتصال) */
+    @Volatile var adapterJson: String? = null
+
+    /** نتيجة آخر مسح للأعطال */
+    @Volatile var clearJson: String? = null
+
+    /** نتيجة آخر أمر مخصص (قراءة فقط) */
+    @Volatile var customJson: String? = null
+
     /** الأجهزة المتصلة حالياً عبر أي بروفايل (العنوان ← الاسم) */
     @Volatile var btConn: Map<String, String> = emptyMap()
 }

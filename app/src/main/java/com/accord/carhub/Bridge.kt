@@ -39,6 +39,15 @@ class Bridge(private val act: MainActivity) {
         o.put("ecu", Store.obdEcu)
         o.put("res", prefs.resPct)
         o.put("obdOff", Store.obdManualOff)
+        o.put("obdMode", prefs.obdMode)
+        o.put("obdHost", prefs.obdHost)
+        o.put("obdPort", prefs.obdPort)
+        val aj = Store.adapterJson
+        if (aj != null) { try { o.put("adapter", JSONObject(aj)) } catch (_: Exception) { } }
+        val cj = Store.clearJson
+        if (cj != null) { try { o.put("clear", JSONObject(cj)) } catch (_: Exception) { } }
+        val uj = Store.customJson
+        if (uj != null) { try { o.put("custom", JSONObject(uj)) } catch (_: Exception) { } }
         o.put(
             "obd", JSONObject()
                 .put("live", d.live)
@@ -100,11 +109,95 @@ class Bridge(private val act: MainActivity) {
 
     @JavascriptInterface
     fun setObd(addr: String) {
-        val dev = Bt.bonded(ctx).firstOrNull { it.address == addr } ?: return
+        // أجهزة BLE غالباً ما تنقرن، فنقبلها من البحث مباشرة
+        var found: android.bluetooth.BluetoothDevice? = Bt.bonded(ctx).firstOrNull { it.address == addr }
+        if (found == null) {
+            found = try { Bt.adapter(ctx)?.getRemoteDevice(addr) } catch (_: Exception) { null }
+        }
+        val dev = found ?: return
+        prefs.obdMode = "bt"
         prefs.obdAddr = dev.address
         prefs.obdName = Bt.nameOf(dev)
         BtScan.stop(ctx)
         Thread { Obd.restart(ctx) }.start()
+    }
+
+    // ───────── VIP: طلبات Firestore من الخلفية (بدون مشاكل CORS) ─────────
+    private val vipRes = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    @JavascriptInterface
+    fun vipReq(id: String, method: String, url: String, body: String): Boolean {
+        if (!url.startsWith("https://firestore.googleapis.com/")) return false
+        if (method != "GET" && method != "PATCH") return false
+        if (id.isEmpty() || id.length > 40) return false
+        vipRes.remove(id)
+        Thread {
+            var res = JSONObject().put("code", -1).toString()
+            try {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.connectTimeout = 8000
+                c.readTimeout = 8000
+                try {
+                    c.requestMethod = method
+                } catch (_: Exception) {
+                    c.requestMethod = "POST"
+                    c.setRequestProperty("X-HTTP-Method-Override", method)
+                }
+                if (method != "GET") {
+                    c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                }
+                val code = c.responseCode
+                val stream = if (code in 200..299) c.inputStream else c.errorStream
+                val txt = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                res = JSONObject().put("code", code).put("body", txt).toString()
+                c.disconnect()
+            } catch (_: Exception) {
+            }
+            vipRes[id] = res
+        }.start()
+        return true
+    }
+
+    @JavascriptInterface
+    fun vipPoll(id: String): String = vipRes.remove(id) ?: ""
+
+    /** معرّف ثابت للجهاز (يبقى بعد إعادة تثبيت التطبيق) */
+    @JavascriptInterface
+    fun devId(): String = try {
+        Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
+    } catch (_: Exception) {
+        ""
+    }
+
+    /** القطعة عبر Wi-Fi: العنوان والمنفذ (غالباً 192.168.0.10 و 35000) */
+    @JavascriptInterface
+    fun obdWifi(host: String, port: Int) {
+        val h = host.trim()
+        if (h.isEmpty() || h.length > 60 || !h.all { it.isLetterOrDigit() || it == '.' || it == '-' }) return
+        prefs.obdHost = h
+        prefs.obdPort = port.coerceIn(1, 65535)
+        prefs.obdMode = "wifi"
+        Thread { Obd.restart(ctx) }.start()
+    }
+
+    /** الرجوع للبلوتوث */
+    @JavascriptInterface
+    fun obdUseBt() {
+        prefs.obdMode = "bt"
+        Thread { Obd.restart(ctx) }.start()
+    }
+
+    /** أمر قراءة مخصص: نقبل فقط أوامر القراءة (01 و 02 و 09 و 22) بحروف hex */
+    @JavascriptInterface
+    fun obdRaw(cmd: String): Boolean {
+        val c = cmd.trim().uppercase().replace(" ", "")
+        if (c.length < 4 || c.length > 12 || c.length % 2 != 0) return false
+        if (!c.all { (it in '0'..'9') || (it in 'A'..'F') }) return false
+        if (!(c.startsWith("01") || c.startsWith("02") || c.startsWith("09") || c.startsWith("22"))) return false
+        Obd.customCmd = c
+        return true
     }
 
     // بحث واقتران واتصال متعدد من داخل التطبيق

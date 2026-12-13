@@ -43,6 +43,9 @@ class Prefs(ctx: Context) {
     var deviceName: String by SP(sp, "dev_name", "")
     var obdAddr: String by SP(sp, "obd_addr", "")
     var obdName: String by SP(sp, "obd_name", "")
+    var obdMode: String by SP(sp, "obd_mode", "bt")
+    var obdHost: String by SP(sp, "obd_host", "192.168.0.10")
+    var obdPort: Int by SP(sp, "obd_port", 35000)
     var btOrigName: String by SP(sp, "bt_orig_name", "")
 
     var autoConnect: Boolean by SP(sp, "auto_connect", true)

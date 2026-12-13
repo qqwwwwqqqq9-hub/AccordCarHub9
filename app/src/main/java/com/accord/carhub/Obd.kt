@@ -18,6 +18,9 @@ object Obd {
     private val gen = AtomicInteger(0)
     @Volatile private var active = false
     @Volatile private var curSock: BluetoothSocket? = null
+    @Volatile private var curLink: ObdLink? = null
+    /** أمر مخصص (قراءة فقط) ينتظر التنفيذ في الدورة القادمة */
+    @Volatile var customCmd: String? = null
     @Volatile var wantScan = false
     @Volatile var wantClear = false
     @Volatile var wantFull = false
@@ -27,14 +30,21 @@ object Obd {
     private fun closeSock() {
         try { curSock?.close() } catch (_: Exception) { }
         curSock = null
+        try { curLink?.close() } catch (_: Exception) { }
+        curLink = null
     }
 
     /** يشغّل خيط واحد فقط للقطعة (لا يتكرر مهما انطلب) */
     fun start(ctx: Context) {
         val app = ctx.applicationContext
-        val addr = Prefs(app).obdAddr
+        val pr = Prefs(app)
+        val addr = pr.obdAddr
+        val wifi = pr.obdMode == "wifi"
         synchronized(this) {
-            if (active || Store.obdManualOff || addr.isEmpty() || !Bt.hasPerm(app)) return
+            if (active || Store.obdManualOff) return
+            if (wifi) {
+                if (pr.obdHost.isBlank()) return
+            } else if (addr.isEmpty() || !Bt.hasPerm(app)) return
             active = true
         }
         val g = gen.incrementAndGet()
@@ -68,7 +78,22 @@ object Obd {
         Store.pids = emptyMap()
         Store.supScanned = false
         Store.obdEcu = false
+        Store.adapterJson = null
     }
+
+    /** حدود منطقية لكل قراءة: خارجها تعتبر قراءة خاطئة وما تنعرض */
+    private val RANGE: Map<String, Pair<Double, Double>> = mapOf(
+        "speed" to Pair(0.0, 300.0), "rpm" to Pair(0.0, 10000.0), "coolant" to Pair(-30.0, 150.0),
+        "load" to Pair(0.0, 100.0), "throttle" to Pair(0.0, 100.0), "maf" to Pair(0.0, 700.0),
+        "fuel" to Pair(0.0, 100.0), "volts" to Pair(5.0, 32.0),
+        "stft" to Pair(-100.0, 100.0), "ltft" to Pair(-100.0, 100.0), "fuelP" to Pair(0.0, 765.0),
+        "map" to Pair(5.0, 255.0), "timing" to Pair(-64.0, 64.0), "iat" to Pair(-40.0, 150.0),
+        "runtime" to Pair(0.0, 65535.0), "milDist" to Pair(0.0, 65535.0), "clrDist" to Pair(0.0, 65535.0),
+        "baro" to Pair(30.0, 110.0), "ctrlV" to Pair(5.0, 20.0), "ambient" to Pair(-40.0, 80.0),
+        "oil" to Pair(-30.0, 180.0), "fuelRate" to Pair(0.0, 200.0)
+    )
+
+    private val DTC_RE = Regex("^[PCBU][0-3][0-9A-F]{3}$")
 
     private class Ex(val pid: Int, val key: String, val dec: (List<Int>) -> Double?)
 
@@ -149,7 +174,9 @@ object Obd {
                 val b = data[k + 1]
                 k += 2
                 if (a == 0 && b == 0) continue
-                out.add(codeOf(a, b))
+                if (a == 0xFF && b == 0xFF) continue
+                val code = codeOf(a, b)
+                if (DTC_RE.matches(code)) out.add(code)
             }
         }
         return out.toList()
@@ -268,18 +295,45 @@ object Obd {
 
     @SuppressLint("MissingPermission")
     private fun loop(ctx: Context, addr: String, g: Int) {
-        val ad = Bt.adapter(ctx) ?: return
+        val pr = Prefs(ctx)
+        val wifi = pr.obdMode == "wifi"
+        val ad = if (wifi) null else (Bt.adapter(ctx) ?: return)
         var fails = 0
+        var pref: String? = null
         while (alive(g)) {
-            var sock: BluetoothSocket? = null
+            var link: ObdLink? = null
             var okSince = 0L
             try {
                 Store.obdStatus = if (fails == 0) "جاري الاتصال بجهاز OBD..." else "جاري الاتصال بجهاز OBD (محاولة ${fails + 1})..."
-                val dev = ad.getRemoteDevice(addr)
-                try { ad.cancelDiscovery() } catch (_: Exception) { }
-                sock = openSocket(dev, g)
-                val ins = sock.inputStream
-                val out = sock.outputStream
+                var kind = "bt"
+                val lk: ObdLink
+                if (wifi) {
+                    kind = "wifi"
+                    lk = WifiLink.open(ctx, pr.obdHost.trim(), pr.obdPort)
+                } else {
+                    val adp = ad ?: throw IOException("no bluetooth")
+                    val dev = adp.getRemoteDevice(addr)
+                    try { adp.cancelDiscovery() } catch (_: Exception) { }
+                    val t = dev.type
+                    val ble = if (t == BluetoothDevice.DEVICE_TYPE_LE) true
+                    else if (t == BluetoothDevice.DEVICE_TYPE_DUAL || t == BluetoothDevice.DEVICE_TYPE_UNKNOWN) {
+                        if (pref != null && fails < 3) pref == "ble" else fails % 2 == 1
+                    } else false
+                    if (ble) {
+                        kind = "ble"
+                        lk = BleLink.open(ctx, dev)
+                    } else {
+                        lk = BtLink(openSocket(dev, g))
+                    }
+                }
+                if (!alive(g)) {
+                    try { lk.close() } catch (_: Exception) { }
+                    break
+                }
+                link = lk
+                curLink = lk
+                val ins = lk.ins
+                val out = lk.out
 
                 fun raw(c: String): String {
                     while (ins.available() > 0) ins.read()
@@ -303,7 +357,18 @@ object Obd {
 
                 if (cmd("ATZ").isBlank() && cmd("ATI").isBlank()) throw IOException("adapter silent")
                 cmd("ATE0"); cmd("ATL0"); cmd("ATS0"); cmd("ATH0"); cmd("ATSP0")
+                val ati = cmd("ATI")
+                val stdi = cmd("STDI")
+                fun publishAdapter() {
+                    val o = JSONObject()
+                    o.put("ati", ati.take(40))
+                    o.put("stn", if (stdi.isBlank() || stdi.contains("?")) "" else stdi.take(40))
+                    o.put("proto", cmd("ATDP").take(60))
+                    o.put("link", kind)
+                    Store.adapterJson = o.toString()
+                }
                 okSince = System.currentTimeMillis()
+                pref = kind
                 Store.obdStatus = "متصل"
                 Store.obd = Store.obd.copy(live = true)
 
@@ -326,6 +391,7 @@ object Obd {
                     Store.supScanned = sup.isNotEmpty()
                 }
                 scanSup()
+                publishAdapter()
                 val pst = HashMap<String, String>()
                 fun known(pid: Int): Boolean = Store.supScanned && sup.size > 3
 
@@ -348,6 +414,12 @@ object Obd {
                     return null
                 }
 
+                fun inRange(key: String, v: Double): Boolean {
+                    val r = RANGE[key] ?: return true
+                    if (v < r.first || v > r.second) { pst[key] = "bad"; return false }
+                    return true
+                }
+
                 fun isCan(): Boolean {
                     val p = cmd("ATDPN").uppercase().replace("A", "").trim()
                     return p.isNotEmpty() && p[0] in '6'..'9'
@@ -360,27 +432,30 @@ object Obd {
                 while (alive(g)) {
                     var d = Store.obd
                     var got = false
-                    rd("speed", 0x0D, 1)?.let { d = d.copy(speed = it[0]); got = true }
-                    rd("rpm", 0x0C, 2)?.let { d = d.copy(rpm = (it[0] * 256 + it[1]) / 4); got = true }
+                    rd("speed", 0x0D, 1)?.let { got = true; if (inRange("speed", it[0].toDouble())) d = d.copy(speed = it[0]) }
+                    rd("rpm", 0x0C, 2)?.let { got = true; val v = (it[0] * 256 + it[1]) / 4; if (inRange("rpm", v.toDouble())) d = d.copy(rpm = v) }
                     if (n % 3 == 0) {
-                        rd("coolant", 0x05, 1)?.let { d = d.copy(coolant = it[0] - 40); got = true }
-                        rd("load", 0x04, 1)?.let { d = d.copy(load = it[0] * 100 / 255) }
-                        rd("throttle", 0x11, 1)?.let { d = d.copy(throttle = it[0] * 100 / 255) }
-                        rd("maf", 0x10, 2)?.let { d = d.copy(maf = (it[0] * 256 + it[1]) / 100.0) }
+                        rd("coolant", 0x05, 1)?.let { got = true; val v = it[0] - 40; if (inRange("coolant", v.toDouble())) d = d.copy(coolant = v) }
+                        rd("load", 0x04, 1)?.let { val v = it[0] * 100 / 255; if (inRange("load", v.toDouble())) d = d.copy(load = v) }
+                        rd("throttle", 0x11, 1)?.let { val v = it[0] * 100 / 255; if (inRange("throttle", v.toDouble())) d = d.copy(throttle = v) }
+                        rd("maf", 0x10, 2)?.let { val v = (it[0] * 256 + it[1]) / 100.0; if (inRange("maf", v)) d = d.copy(maf = v) }
                     }
                     if (n % 6 == 0) {
-                        rd("fuel", 0x2F, 1)?.let { d = d.copy(fuel = it[0] * 100 / 255) }
+                        rd("fuel", 0x2F, 1)?.let { val v = it[0] * 100 / 255; if (inRange("fuel", v.toDouble())) d = d.copy(fuel = v) }
                         val rv = cmd("ATRV")
                         val vv = Regex("([0-9]+\\.?[0-9]*)\\s*V", RegexOption.IGNORE_CASE).find(rv)
                             ?.groupValues?.get(1)?.toDoubleOrNull()
-                        if (vv != null) { d = d.copy(volts = vv); pst["volts"] = "ok" }
-                        else pst["volts"] = if (rv.contains("?")) "adapter" else "none"
+                        if (vv != null) {
+                            if (inRange("volts", vv)) { d = d.copy(volts = vv); pst["volts"] = "ok" }
+                        } else pst["volts"] = if (rv.contains("?")) "adapter" else "none"
                     }
                     if (got) miss = 0 else miss++
                     val ecu = miss < 4
                     Store.obdEcu = ecu
+                    // القطعة نفسها سكتت (مثلاً انقطع الواي فاي): نعيد الاتصال بدل ما نبقى معلّقين
+                    if (!ecu && miss % 8 == 0 && cmd("ATI").isBlank()) throw IOException("adapter silent")
                     Store.obdStatus = if (ecu) "متصل" else "القطعة متصلة لكن السيارة مطفأة أو ما ترد"
-                    if (ecu && !Store.supScanned) scanSup()
+                    if (ecu && !Store.supScanned) { scanSup(); publishAdapter() }
                     if (!ecu) {
                         // السيارة ما ترد: نمسح القيم القديمة بدل ما نعرض أرقام قديمة
                         for (k in pst.keys.toList()) if (k != "volts") pst[k] = "none"
@@ -403,8 +478,10 @@ object Obd {
                             if (bs != null && bs.isNotEmpty()) {
                                 val v = e.dec(bs)
                                 if (v != null) {
-                                    pm[e.key] = v
-                                    pst[e.key] = "ok"
+                                    if (inRange(e.key, v)) {
+                                        pm[e.key] = v
+                                        pst[e.key] = "ok"
+                                    } else pm.remove(e.key)
                                 } else pst[e.key] = "none"
                             } else {
                                 pm.remove(e.key)
@@ -427,8 +504,41 @@ object Obd {
                     }
                     if (wantClear) {
                         wantClear = false
-                        cmd("04")
-                        Store.faultCodes = emptyList()
+                        val res = JSONObject()
+                        res.put("t", System.currentTimeMillis())
+                        res.put("before", JSONArray(dtcFrom(raw("03"), "43", isCan())))
+                        val r4 = raw("04")
+                        val u4 = r4.uppercase()
+                        val ms4 = messages(r4)
+                        res.put(
+                            "st",
+                            if (u4.contains("?")) "adapter"
+                            else if (ms4.any { it.startsWith("44") }) "sent"
+                            else if (ms4.any { it.startsWith("7F04") }) "refused"
+                            else if (u4.contains("NO DATA")) "nodata"
+                            else "unknown"
+                        )
+                        sleepAlive(g, 1200)
+                        val after = dtcFrom(raw("03"), "43", isCan())
+                        Store.faultCodes = after
+                        res.put("after", JSONArray(after))
+                        val mil = bytes(cmd("0101"), "4101")
+                        if (mil != null && mil.isNotEmpty()) res.put("mil", (mil[0] and 0x80) != 0)
+                        Store.clearJson = res.toString()
+                    }
+                    val cc = customCmd
+                    if (cc != null) {
+                        customCmd = null
+                        val rc = raw(cc)
+                        val uc = rc.uppercase()
+                        val o = JSONObject()
+                        o.put("t", System.currentTimeMillis())
+                        o.put("cmd", cc)
+                        o.put("raw", rc.replace("\r", " ").replace("\n", " ").trim().take(200))
+                        o.put("st", if (uc.contains("?")) "adapter" else if (uc.contains("NO DATA")) "nodata" else "ok")
+                        val m0 = messages(rc).firstOrNull()
+                        if (m0 != null) o.put("hex", m0)
+                        Store.customJson = o.toString()
                     }
                     sleepAlive(g, if (ecu) 150L else 1500L)
                 }
@@ -439,6 +549,7 @@ object Obd {
                 Store.obdEcu = false
                 Store.pst = emptyMap()
                 Store.pids = emptyMap()
+                Store.adapterJson = null
                 // لو كان ثابت أكثر من 20 ثانية نبدأ العد من جديد، وإلا نزيد الانتظار تدريجياً
                 if (okSince > 0 && System.currentTimeMillis() - okSince > 20000) fails = 0
                 fails++
@@ -446,8 +557,8 @@ object Obd {
                 Store.obdStatus = "غير متصل - إعادة المحاولة بعد ${wait}ث"
                 sleepAlive(g, wait * 1000L)
             } finally {
-                try { sock?.close() } catch (_: Exception) { }
-                if (curSock === sock) curSock = null
+                try { link?.close() } catch (_: Exception) { }
+                if (curLink === link) curLink = null
             }
         }
         if (alive(g)) {

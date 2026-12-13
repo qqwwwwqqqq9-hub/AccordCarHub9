@@ -1,0 +1,16 @@
+*.jks
+*.apk
+local.properties
+app/src/main/assets/vipcfg.json
+build.gradle.kts
+app/build.gradle.kts
+
+*.jks
+*.keystore
+AccordCarHub-release.apk
+local.properties
+app/src/main/assets/vipcfg.json
+soqotra_update.zip
+build/
+app/build/
+.gradle/
